@@ -1,43 +1,145 @@
 <script lang="ts">
 	import '../app.css';
 	import { browser } from '$app/environment';
-	import { authorizationStore } from '$lib/stores/authorization';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
-	import Navbar from '$lib/components/Navbar.svelte';
-	import Sidebar from '$lib/components/Sidebar.svelte';
+	import Sidebar, { type NavItem } from '$lib/components/Sidebar.svelte';
+	import TopBar from '$lib/components/TopBar.svelte';
+	import { authorizationStore } from '$lib/stores/authorization';
+	import { theme } from '$lib/theme.svelte';
 
 	let { children } = $props();
+
 	let user = $derived($authorizationStore);
-	const showNavigation = true;
+	let sidebarExpanded = $state(false);
+	let authReady = $state(false);
 
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			queries: {
-				enabled: browser
+				enabled: browser,
+				retry: 1,
+				refetchOnWindowFocus: false
 			}
 		}
+	});
+
+	const mainItems: NavItem[] = [
+		{ icon: 'home', label: 'Home', href: '/' },
+		{ icon: 'globe', label: 'Domains', href: '/domains' },
+		{ icon: 'userGroup', label: 'Policies', href: '/policies' },
+		{ icon: 'documentSearch', label: 'Metrics', href: '/metrics' },
+		{ icon: 'chart', label: 'Statistics', href: '/statistics' }
+	];
+
+	const bottomItems: NavItem[] = [
+		{ icon: 'signal', label: 'Client IPs', href: '/client-ips' },
+		{ icon: 'users', label: 'Users', href: '/users' },
+		{ icon: 'cog', label: 'Configuration', href: '/configuration' }
+	];
+
+	const PATH_TITLES: [string, string][] = [
+		['/configuration', 'Configuration'],
+		['/client-ips', 'Client IPs'],
+		['/statistics', 'Statistics'],
+		['/policies', 'Policies'],
+		['/domains', 'Domains'],
+		['/metrics', 'Metrics'],
+		['/profile', 'Profile'],
+		['/users', 'Users'],
+		['/login', 'Login'],
+		['/', 'Home']
+	];
+
+	function isAuthFlowPath(pathname: string): boolean {
+		return pathname.includes('/login');
+	}
+
+	const showShell = $derived(!isAuthFlowPath(page.url.pathname));
+
+	function getPageTitle(): string {
+		const path = page.url.pathname;
+		if (path === '/' || path.endsWith('/')) return 'Home';
+		const entry = PATH_TITLES.find(([prefix]) => prefix !== '/' && path.includes(prefix));
+		return entry ? entry[1] : 'Capy Privacy';
+	}
+
+	function toggleSidebar() {
+		sidebarExpanded = !sidebarExpanded;
+	}
+
+	onMount(() => {
+		theme.init();
+		authorizationStore.checkTokenValidity();
+		authReady = true;
+
+		const onVisibilityChange = () => {
+			if (document.visibilityState === 'visible') {
+				authorizationStore.checkTokenValidity();
+			}
+		};
+		document.addEventListener('visibilitychange', onVisibilityChange);
+		return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+	});
+
+	$effect(() => {
+		if (!authReady || !browser) return;
+		const path = page.url.pathname;
+		if (isAuthFlowPath(path)) return;
+		if (user.authenticated) return;
+
+		const returnTo = `${path}${page.url.search}`;
+		const redirect =
+			returnTo && returnTo !== '/' ? `?redirect=${encodeURIComponent(returnTo)}` : '';
+		void goto(`${resolve('/login')}${redirect}`);
 	});
 </script>
 
 <svelte:head>
 	<link rel="icon" href="/favicon.ico" type="image/x-icon" />
+	<title>{getPageTitle()} · Capy Privacy</title>
 </svelte:head>
 
 <QueryClientProvider client={queryClient}>
-	<div
-		class="fixed inset-0 -z-10 bg-gradient-to-br from-slate-950 via-violet-950 to-purple-950"
-	></div>
+	{#if showShell}
+		<div class="app-shell min-h-screen">
+			{#if authReady && user.authenticated}
+				<TopBar
+					title={getPageTitle()}
+					{sidebarExpanded}
+					onToggleSidebar={toggleSidebar}
+				/>
 
-	{#if showNavigation}
-		<Navbar />
-		<Sidebar />
-	{/if}
+				<Sidebar
+					expanded={sidebarExpanded}
+					{mainItems}
+					{bottomItems}
+					onToggle={toggleSidebar}
+				/>
 
-	<div
-		class="mt-[58px] ml-[60px] min-h-[calc(100vh-58px)] px-4 pt-4 pb-8 overflow-x-hidden max-w-[calc(100vw-60px)]"
-	>
-		<div class="mx-auto max-w-7xl w-full">
-			{@render children()}
+				<div
+					class="relative z-10 flex min-h-screen min-w-0 flex-col"
+					style:padding-top="var(--shell-top)"
+					style:padding-left="var(--shell-rail)"
+				>
+					<main class="flex-1 overflow-x-hidden px-4 py-6 sm:px-6 sm:py-8">
+						<div class="mx-auto w-full max-w-7xl">
+							{@render children()}
+						</div>
+					</main>
+				</div>
+			{:else}
+				<div
+					class="flex min-h-screen items-center justify-center text-sm text-[color:var(--shell-muted)]"
+				>
+					{authReady ? 'Redirecting to login…' : 'Loading…'}
+				</div>
+			{/if}
 		</div>
-	</div>
+	{:else}
+		{@render children()}
+	{/if}
 </QueryClientProvider>

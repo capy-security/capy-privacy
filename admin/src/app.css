@@ -1,23 +1,343 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 
-/* Prevent horizontal scrolling */
+/* Theme driven by html[data-theme], not prefers-color-scheme */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root,
+html[data-theme='dark'] {
+	--shell-bg: #0f0a1a;
+	--shell-surface: rgba(24, 16, 40, 0.62);
+	--shell-surface-strong: rgba(20, 12, 36, 0.88);
+	--shell-border: rgba(196, 181, 253, 0.16);
+	--shell-text: #f3eefc;
+	--shell-muted: #b4a4d4;
+	--shell-accent: #8b5cf6;
+	--shell-accent-soft: rgba(139, 92, 246, 0.2);
+	--shell-on-accent: #ffffff;
+	--shell-role: #fbbf24;
+	--shell-danger: #f87171;
+	--shell-hover: rgba(255, 255, 255, 0.06);
+	--shell-hover-strong: rgba(255, 255, 255, 0.1);
+	--shell-faint: rgba(255, 255, 255, 0.03);
+	--shell-chip: rgba(255, 255, 255, 0.06);
+	--shell-chip-ring: rgba(255, 255, 255, 0.1);
+	--shell-inset: rgba(0, 0, 0, 0.25);
+	--shell-inset-strong: rgba(0, 0, 0, 0.35);
+	--shell-overlay: rgba(8, 4, 18, 0.65);
+	--shell-overlay-soft: rgba(8, 4, 18, 0.4);
+	--shell-card-shadow: 0 10px 40px -24px rgba(0, 0, 0, 0.85);
+	--shell-glow-a: rgba(139, 92, 246, 0.18);
+	--shell-glow-b: rgba(168, 85, 247, 0.12);
+	--shell-glow-c: rgba(76, 29, 149, 0.22);
+	--shell-grid: rgba(196, 181, 253, 0.07);
+	--shell-grid-opacity: 0.22;
+	--shell-rail: 4.5rem;
+	--shell-top: 3.75rem;
+	--font-ui:
+		ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+		Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+	color-scheme: dark;
+}
+
+html[data-theme='light'] {
+	--shell-bg: #ebe6f8;
+	--shell-surface: rgba(255, 255, 255, 0.72);
+	--shell-surface-strong: rgba(255, 255, 255, 0.92);
+	--shell-border: rgba(91, 33, 182, 0.16);
+	--shell-text: #1e1235;
+	--shell-muted: #5c4d78;
+	--shell-accent: #7c3aed;
+	--shell-accent-soft: rgba(124, 58, 237, 0.14);
+	--shell-on-accent: #ffffff;
+	--shell-role: #b45309;
+	--shell-danger: #dc2626;
+	--shell-hover: rgba(30, 18, 53, 0.06);
+	--shell-hover-strong: rgba(30, 18, 53, 0.1);
+	--shell-faint: rgba(30, 18, 53, 0.03);
+	--shell-chip: rgba(30, 18, 53, 0.05);
+	--shell-chip-ring: rgba(30, 18, 53, 0.1);
+	--shell-inset: rgba(30, 18, 53, 0.04);
+	--shell-inset-strong: rgba(30, 18, 53, 0.07);
+	--shell-overlay: rgba(30, 18, 53, 0.4);
+	--shell-overlay-soft: rgba(30, 18, 53, 0.22);
+	--shell-card-shadow: 0 10px 40px -24px rgba(76, 29, 149, 0.28);
+	/* Match dark ambient gradient strength */
+	--shell-glow-a: rgba(124, 58, 237, 0.32);
+	--shell-glow-b: rgba(168, 85, 247, 0.22);
+	--shell-glow-c: rgba(139, 92, 246, 0.28);
+	--shell-grid: rgba(91, 33, 182, 0.08);
+	--shell-grid-opacity: 0.4;
+	color-scheme: light;
+}
+
 html,
 body {
-    overflow-x: hidden;
-    max-width: 100vw;
-    color: #f9fafb;
+	min-height: 100%;
+	overflow-x: hidden;
+	max-width: 100vw;
+	background: var(--shell-bg);
+	color: var(--shell-text);
+	font-family: var(--font-ui);
 }
 
-/* Improve muted text contrast on the dark purple background */
-.text-gray-400 {
-    color: rgb(209 213 219);
+body {
+	margin: 0;
+	background-image:
+		radial-gradient(ellipse 80% 50% at 10% -10%, var(--shell-glow-a), transparent 55%),
+		radial-gradient(ellipse 60% 40% at 90% 0%, var(--shell-glow-b), transparent 50%),
+		radial-gradient(ellipse 50% 40% at 50% 100%, var(--shell-glow-c), transparent 60%);
+	background-attachment: fixed;
 }
 
-.text-gray-300 {
-    color: rgb(229 231 235);
+/* Ambient grid under content — keep z-index below chrome */
+.app-shell::before {
+	content: '';
+	pointer-events: none;
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	opacity: var(--shell-grid-opacity);
+	background-image:
+		linear-gradient(var(--shell-grid) 1px, transparent 1px),
+		linear-gradient(90deg, var(--shell-grid) 1px, transparent 1px);
+	background-size: 48px 48px;
+	mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black, transparent);
 }
 
-.text-gray-200 {
-    color: rgb(243 244 246);
+/*
+ * Pages hardcode glass utilities (bg-white/10, border-white/20, …).
+ * Remap them to violet-tinted theme surfaces in both themes.
+ */
+.border-white\/10,
+.border-white\/20,
+.border-white\/30 {
+	border-color: var(--shell-border);
+}
+
+.bg-white\/5 {
+	background-color: color-mix(in srgb, var(--shell-accent) 8%, transparent);
+	backdrop-filter: blur(12px);
+}
+
+.bg-white\/10 {
+	background-color: color-mix(in srgb, var(--shell-accent) 12%, transparent);
+	backdrop-filter: blur(14px);
+}
+
+.bg-white\/15 {
+	background-color: color-mix(in srgb, var(--shell-accent) 16%, transparent);
+	backdrop-filter: blur(14px);
+}
+
+.hover\:bg-white\/10:hover,
+.hover\:bg-white\/15:hover,
+.hover\:bg-white\/20:hover {
+	background-color: color-mix(in srgb, var(--shell-accent) 20%, transparent);
+}
+
+/* Light theme: keep page copy readable; restore white on colored buttons */
+html[data-theme='light'] {
+	.text-white {
+		color: var(--shell-text);
+	}
+
+	.text-gray-100,
+	.text-gray-200,
+	.text-gray-300 {
+		color: var(--shell-muted);
+	}
+
+	.text-gray-400 {
+		color: color-mix(in srgb, var(--shell-muted) 85%, var(--shell-text));
+	}
+
+	.text-violet-200,
+	.text-violet-300,
+	.text-purple-200,
+	.text-purple-300 {
+		color: #6d28d9;
+	}
+
+	/* Status chips (Client IPs, etc.) — pastel *-200 is unreadable on light */
+	.text-green-200,
+	.text-green-300 {
+		color: #047857;
+	}
+
+	.text-sky-200,
+	.text-sky-300,
+	.text-cyan-200,
+	.text-cyan-300 {
+		color: #0369a1;
+	}
+
+	.text-emerald-200,
+	.text-emerald-300 {
+		color: #047857;
+	}
+
+	.text-red-200,
+	.text-red-300 {
+		color: #b91c1c;
+	}
+
+	.text-amber-200,
+	.text-yellow-200 {
+		color: #b45309;
+	}
+
+	.placeholder-gray-200::placeholder,
+	.placeholder-gray-300::placeholder,
+	.placeholder-gray-400::placeholder {
+		color: color-mix(in srgb, var(--shell-muted) 70%, transparent);
+	}
+
+	.bg-white\/5 {
+		background-color: color-mix(in srgb, var(--shell-accent) 6%, white);
+	}
+
+	.bg-white\/10 {
+		background-color: color-mix(in srgb, var(--shell-accent) 8%, white);
+	}
+
+	.bg-white\/15 {
+		background-color: color-mix(in srgb, var(--shell-accent) 12%, white);
+	}
+
+	.hover\:bg-white\/10:hover,
+	.hover\:bg-white\/15:hover,
+	.hover\:bg-white\/20:hover {
+		background-color: color-mix(in srgb, var(--shell-accent) 14%, white);
+	}
+
+	.bg-gray-900 {
+		background-color: var(--shell-surface-strong);
+		color: var(--shell-text);
+	}
+
+	.hover\:text-white:hover {
+		color: var(--shell-text);
+	}
+
+	[class*='from-violet'].text-white,
+	[class*='from-purple'].text-white,
+	[class*='from-green'].text-white,
+	[class*='bg-violet'].text-white,
+	[class*='bg-purple'].text-white,
+	[class*='bg-green'].text-white,
+	[class*='bg-red'].text-white,
+	[class*='bg-emerald'].text-white,
+	.btn-primary {
+		color: #fff;
+	}
+
+	[class*='from-violet'] .text-white,
+	[class*='from-purple'] .text-white,
+	[class*='bg-violet'] .text-white,
+	[class*='bg-green'] .text-white,
+	[class*='bg-red'] .text-white {
+		color: #fff;
+	}
+}
+
+.btn-primary {
+	border-radius: 0.65rem;
+	background: linear-gradient(135deg, #7c3aed, #9333ea);
+	padding: 0.5rem 1rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--shell-on-accent);
+}
+
+.btn-primary:disabled {
+	opacity: 0.5;
+}
+
+.btn-secondary {
+	border-radius: 0.65rem;
+	border: 1px solid var(--shell-border);
+	background: var(--shell-surface);
+	padding: 0.35rem 0.75rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--shell-text);
+}
+
+.btn-secondary:hover:not(:disabled) {
+	border-color: color-mix(in srgb, var(--shell-accent) 45%, transparent);
+	color: var(--shell-accent);
+}
+
+.btn-secondary:disabled {
+	opacity: 0.55;
+}
+
+.btn-ghost {
+	border-radius: 0.65rem;
+	border: 1px solid var(--shell-border);
+	padding: 0.5rem 0.9rem;
+	font-size: 0.875rem;
+	color: var(--shell-muted);
+}
+
+.btn-ghost:hover {
+	color: var(--shell-text);
+	background: var(--shell-chip);
+}
+
+.btn-danger {
+	border-radius: 0.65rem;
+	background: var(--shell-danger);
+	padding: 0.5rem 1rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: #fff;
+}
+
+.btn-danger:disabled {
+	opacity: 0.5;
+}
+
+.field-label {
+	display: block;
+	margin-bottom: 0.35rem;
+	font-size: 0.7rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--shell-muted);
+}
+
+.field-input {
+	width: 100%;
+	border-radius: 0.65rem;
+	border: 1px solid var(--shell-border);
+	background: var(--shell-faint);
+	padding: 0.55rem 0.75rem;
+	font-size: 0.875rem;
+	color: var(--shell-text);
+}
+
+.field-input:focus {
+	outline: none;
+	border-color: color-mix(in srgb, var(--shell-accent) 55%, transparent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--shell-accent) 15%, transparent);
+}
+
+.field-input:disabled {
+	opacity: 0.6;
+}
+
+/* Hide scrollbars in the shell sidebar rail */
+.shell-sidebar-nav {
+	overflow-x: hidden;
+	overflow-y: auto;
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+.shell-sidebar-nav::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
 }

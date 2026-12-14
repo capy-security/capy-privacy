@@ -1,25 +1,33 @@
 <script lang="ts">
-	export let data: { label: string; value: number }[] = [];
-	export let barWidth: number | undefined = undefined;
-	export let barColor: string = 'url(#violetGradient)';
-	export let showLegend: boolean = true;
-	export let maxHeight: number = 400;
+	interface Props {
+		data?: { label: string; value: number }[];
+		barWidth?: number;
+		barColor?: string;
+		showLegend?: boolean;
+		maxHeight?: number;
+	}
 
-	// Chart dimensions
+	let {
+		data = [],
+		barWidth = undefined,
+		barColor = 'url(#violetGradient)',
+		showLegend = true,
+		maxHeight = 400
+	}: Props = $props();
+
 	const padding = { top: 20, right: 20, bottom: 20, left: 200 };
 	const barSpacing = 12;
 	const barHeight = 32;
-	const baseChartWidth = 800; // Base width for calculations
+	const baseChartWidth = 800;
 
-	// Calculate chart dimensions
-	$: maxValue = data.length > 0 ? Math.max(...data.map((d) => d.value)) : 1;
-	$: calculatedHeight = data.length * (barHeight + barSpacing) + padding.top + padding.bottom;
-	$: chartHeight = calculatedHeight > maxHeight ? maxHeight : calculatedHeight;
-	$: chartAreaWidth = baseChartWidth - padding.left - padding.right;
-	$: actualBarWidth = barWidth ?? barHeight;
-	$: needsScroll = calculatedHeight > maxHeight;
+	const maxValue = $derived(data.length > 0 ? Math.max(...data.map((d) => d.value)) : 1);
+	const calculatedHeight = $derived(
+		data.length * (barHeight + barSpacing) + padding.top + padding.bottom
+	);
+	const chartAreaWidth = $derived(baseChartWidth - padding.left - padding.right);
+	const actualBarWidth = $derived(barWidth ?? barHeight);
+	const needsScroll = $derived(calculatedHeight > maxHeight);
 
-	// Format value for display
 	function formatValue(value: number): string {
 		if (value >= 1000000) {
 			return `${(value / 1000000).toFixed(1)}M`;
@@ -30,7 +38,6 @@
 		return value.toString();
 	}
 
-	// Truncate long labels
 	function truncateLabel(label: string, maxLength: number = 30): string {
 		if (label.length <= maxLength) return label;
 		return label.substring(0, maxLength - 3) + '...';
@@ -50,7 +57,6 @@
 		role="img"
 		aria-label="Bar chart visualization"
 	>
-		<!-- Gradient definition for default violet gradient -->
 		<defs>
 			<linearGradient id="violetGradient" x1="0%" y1="0%" x2="100%" y2="0%">
 				<stop offset="0%" style="stop-color:#7c3aed;stop-opacity:1" />
@@ -58,14 +64,12 @@
 			</linearGradient>
 		</defs>
 
-		<!-- Bars -->
 		<g class="bars-group">
 			{#each data as item, index}
 				{@const y = padding.top + index * (barHeight + barSpacing)}
 				{@const barLength = maxValue > 0 ? (item.value / maxValue) * chartAreaWidth : 0}
 				{@const labelY = y + barHeight / 2}
 
-				<!-- Bar -->
 				<rect
 					x={padding.left}
 					{y}
@@ -78,7 +82,6 @@
 					aria-label="{item.label}: {item.value}"
 				/>
 
-				<!-- Label -->
 				<text
 					x={padding.left - 10}
 					y={labelY}
@@ -89,7 +92,6 @@
 					{truncateLabel(item.label)}
 				</text>
 
-				<!-- Value on bar (if space allows) -->
 				{#if barLength > 60}
 					<text
 						x={padding.left + barLength - 10}
@@ -105,7 +107,6 @@
 		</g>
 	</svg>
 
-	<!-- Legend -->
 	{#if showLegend && data.length > 0}
 		<div class="legend">
 			<div class="legend-item">
@@ -143,7 +144,7 @@
 	}
 
 	.bar-label {
-		fill: #e5e7eb;
+		fill: var(--shell-text);
 		font-size: 14px;
 		font-weight: 500;
 		pointer-events: none;
@@ -161,7 +162,7 @@
 		gap: 24px;
 		margin-top: 16px;
 		padding-top: 16px;
-		border-top: 1px solid rgba(255, 255, 255, 0.1);
+		border-top: 1px solid var(--shell-border);
 	}
 
 	.legend-item {
@@ -171,12 +172,12 @@
 	}
 
 	.legend-label {
-		color: #d1d5db;
+		color: var(--shell-muted);
 		font-size: 14px;
 	}
 
 	.legend-value {
-		color: #ffffff;
+		color: var(--shell-text);
 		font-size: 14px;
 		font-weight: 600;
 	}

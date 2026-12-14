@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { authorizationStore } from '$lib/stores/authorization';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { UserCircle } from 'svelte-heros-v2';
+	import { getRoleName } from '$lib/utils/roles';
 
 	let user = $derived($authorizationStore);
 
 	function handleLogout() {
 		authorizationStore.logout();
-		// goto('/login');
+		void goto(resolve('/login'));
 	}
 
 	function formatDate(date: Date | string | null | undefined): string {
@@ -34,15 +36,6 @@
 			hour: '2-digit',
 			minute: '2-digit'
 		}).format(dateObj);
-	}
-
-	function getRoleName(role: number): string {
-		const roleMap: Record<number, string> = {
-			0: 'User',
-			1: 'Admin',
-			2: 'Super Admin'
-		};
-		return roleMap[role] || `Role ${role}`;
 	}
 </script>
 
