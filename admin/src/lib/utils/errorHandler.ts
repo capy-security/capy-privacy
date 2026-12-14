@@ -39,7 +39,7 @@ export function getErrorMessage(
     }
 
     if ('success' in body && body.success === false) {
-        const apiResponse = body as ApiResponse;
+        const apiResponse = body as unknown as ApiResponse;
         const message = apiResponse.message || defaultMessage;
         const nestedDetail = (apiResponse.data as { detail?: string } | undefined)?.detail;
         if (nestedDetail) {
@@ -74,7 +74,7 @@ export function getErrorDetails(
     }
 
     if ('success' in body && body.success === false) {
-        const apiResponse = body as ApiResponse;
+        const apiResponse = body as unknown as ApiResponse;
         const message = apiResponse.message || defaultMessage;
         const detail = (apiResponse.data as { detail?: string } | undefined)?.detail ?? null;
         return { message, detail };

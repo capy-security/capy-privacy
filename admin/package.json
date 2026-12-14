@@ -3,41 +3,47 @@
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
+	"packageManager": "pnpm@12.23.0",
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"api": "cd ../api && uv run export-openapi && cd ../admin && orval"
+		"test": "vitest run",
+		"api": "cd ../api && uv run export-openapi && cd ../admin && orval",
+		"lint": "prettier --check . && eslint .",
+		"format": "prettier --write ."
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",
 		"@eslint/js": "^10.0.1",
-		"@sveltejs/adapter-auto": "^7.0.1",
 		"@sveltejs/adapter-static": "^3.0.10",
 		"@sveltejs/kit": "^2.70.3",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/forms": "^0.5.11",
 		"@tailwindcss/vite": "^4.3.3",
-		"@tanstack/svelte-query": "^6.3.5",
 		"@types/node": "^25.9.9",
 		"eslint": "^10.13.0",
 		"eslint-plugin-svelte": "^3.23.1",
 		"globals": "^17.13.0",
 		"openapi-types": "^12.1.3",
 		"orval": "^8.43.0",
+		"prettier": "^3.10.1",
+		"prettier-plugin-svelte": "^4.2.0",
+		"prettier-plugin-tailwindcss": "^0.8.1",
 		"svelte": "^5.57.2",
 		"svelte-check": "^4.7.7",
 		"tailwindcss": "^4.3.3",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.72.0",
 		"vite": "^8.3.4",
-		"vite-plugin-devtools-json": "^1.1.2"
+		"vite-plugin-devtools-json": "^1.1.2",
+		"vitest": "^5.1.2"
 	},
 	"dependencies": {
+		"@tanstack/svelte-query": "^6.3.5",
 		"jwt-decode": "^4.0.0",
 		"svelte-heros-v2": "^3.0.1"
-	},
-	"packageManager": "pnpm@12.14.0"
+	}
 }

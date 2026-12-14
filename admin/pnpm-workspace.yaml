@@ -1,2 +1,6 @@
+packages:
+  - '.'
+
+# pnpm 12: allow native postinstalls needed for the Vite/Rolldown toolchain
 allowBuilds:
   esbuild: true
