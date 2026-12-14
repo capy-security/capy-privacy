@@ -102,7 +102,7 @@ After logging in, the sidebar gives access to:
 - **Metrics** — Browse DNS query metrics (domains, clients, blocked/allowed) with filters and search.
 - **Statistics** — View aggregated DNS statistics (queries, blocks, trends).
 - **Users** — Manage admin and API users (create, edit, delete; roles).
-- **Configuration** — System overview: health, database size, network, setup status; clean metrics.
+- **Configuration** — System overview: health, database size, network, setup status; clean metrics (DELETE only — reclaim disk with `VACUUM` / WAL checkpoint; see [metrics readme](core/resources/metrics/readme.md#retention-and-disk-space)).
 - **Profile** — Your account: display name and password.
 
 ![Admin menu](docs/menu.png)
@@ -126,6 +126,7 @@ capy-privacy/
 ## Docs
 
 - [PowerDNS Lua policy (`capy.lua`)](docs/lua.md) — domain sinkholing + metrics; IP allowlist is dnsdist console-driven
+- [DNS metrics collector](core/resources/metrics/readme.md) — protobuf → SQLite; retention / reclaim disk after clean
 - [Public hosting](docs/public-hosting.md) — VPS / Internet TLS setup notes
 
 Caddy logs go to stdout/stderr — use `sudo docker compose logs -f capy-front`.
