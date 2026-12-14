@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { authorizationStore } from '$lib/stores/authorization';
 	import {
@@ -25,11 +26,24 @@
 	import type { Category } from '$lib/models/category';
 	import { parseTableResponse } from '$lib/api/fetchTableData';
 	import { getErrorMessage } from '$lib/utils/errorHandler';
+	import { itemsPerPageForWidth } from '$lib/utils/pageSize';
 
 	const queryClient = useQueryClient();
 	let user = $derived($authorizationStore);
 	let currentPage = $state(1);
 	let itemsPerPage = $state(12);
+
+	onMount(() => {
+		function syncPageSize() {
+			const next = itemsPerPageForWidth(window.innerWidth);
+			if (next === itemsPerPage) return;
+			itemsPerPage = next;
+			currentPage = 1;
+		}
+		syncPageSize();
+		window.addEventListener('resize', syncPageSize);
+		return () => window.removeEventListener('resize', syncPageSize);
+	});
 
 	// Filter state
 	let searchName = $state('');
@@ -595,53 +609,57 @@
 		<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 			{#each domains as domain}
 				<div
-					class="relative rounded-lg border border-white/20 bg-white/10 p-6 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
+					class="rounded-xl border border-white/20 border-l-4 bg-white/10 p-5 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15 {domain.isactive
+						? 'border-l-emerald-500'
+						: 'border-l-rose-400/70'}"
 				>
-					<!-- Action Buttons -->
-					<div class="absolute top-2 right-2 flex gap-1">
-						<button
-							onclick={() => openEditModal(domain)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-white/20 hover:text-white"
-							aria-label="Edit domain"
-						>
-							<PencilSquare class="h-5 w-5" />
-						</button>
-						<button
-							onclick={() => openDeleteModal(domain)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-red-500/20 hover:text-red-300"
-							aria-label="Delete domain"
-						>
-							<Trash class="h-5 w-5" />
-						</button>
+					<div class="flex items-center justify-between gap-3">
+						<div class="flex min-w-0 items-center gap-2.5">
+							<span
+								class="h-2.5 w-2.5 shrink-0 rounded-full {domain.isactive
+									? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]'
+									: 'bg-rose-400/80'}"
+								title={domain.isactive ? 'Active' : 'Inactive'}
+								aria-hidden="true"
+							></span>
+							{#if domain.name !== undefined}
+								<h3
+									class="truncate text-lg font-semibold tracking-tight text-violet-500"
+									title={domain.name}
+								>
+									{truncateDomainName(domain.name)}
+								</h3>
+							{/if}
+						</div>
+						<div class="flex shrink-0 items-center gap-0.5">
+							<button
+								onclick={() => openEditModal(domain)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)]"
+								aria-label="Edit domain"
+							>
+								<PencilSquare class="h-5 w-5" />
+							</button>
+							<button
+								onclick={() => openDeleteModal(domain)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-red-500/20 hover:text-red-300"
+								aria-label="Delete domain"
+							>
+								<Trash class="h-5 w-5" />
+							</button>
+						</div>
 					</div>
-					<div class="space-y-2 pr-12">
-						{#if domain.name !== undefined}
-							<h3 class="text-xl font-semibold text-purple-300" title={domain.name}>
-								{truncateDomainName(domain.name)}
-							</h3>
-						{/if}
+
+					<div class="mt-3 flex flex-wrap items-center gap-2">
 						{#if domain.category_id !== undefined}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">Category:</span>
+							<span
+								class="inline-flex items-center rounded-full border border-violet-500/30 bg-violet-500/15 px-2.5 py-0.5 text-xs font-medium text-violet-300"
+							>
 								{getCategoryName(domain.category_id)}
-							</p>
+							</span>
 						{/if}
 						{#if domain.ip !== undefined}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">IP:</span>
-								{domain.ip}
-							</p>
+							<span class="text-xs text-[color:var(--shell-muted)] tabular-nums">{domain.ip}</span>
 						{/if}
-						<div class="flex items-center gap-2">
-							<span class="font-medium text-white">Status:</span>
-							<span
-								class="rounded-full px-2 py-1 text-xs font-medium {domain.isactive
-									? 'bg-green-500/20 text-green-300'
-									: 'bg-red-500/20 text-red-300'}"
-							>
-								{domain.isactive ? 'Active' : 'Inactive'}
-							</span>
-						</div>
 					</div>
 				</div>
 			{/each}

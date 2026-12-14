@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { authorizationStore } from '$lib/stores/authorization';
 	import {
@@ -14,11 +15,24 @@
 	import type { Category } from '$lib/models/category';
 	import type { DomainFormData } from '$lib/models/domain';
 	import { getErrorMessage } from '$lib/utils/errorHandler';
+	import { itemsPerPageForWidth } from '$lib/utils/pageSize';
 
 	const queryClient = useQueryClient();
 	let user = $derived($authorizationStore);
 	let currentPage = $state(1);
 	let itemsPerPage = $state(12);
+
+	onMount(() => {
+		function syncPageSize() {
+			const next = itemsPerPageForWidth(window.innerWidth);
+			if (next === itemsPerPage) return;
+			itemsPerPage = next;
+			currentPage = 1;
+		}
+		syncPageSize();
+		window.addEventListener('resize', syncPageSize);
+		return () => window.removeEventListener('resize', syncPageSize);
+	});
 
 	// Search state - two separate search fields
 	let searchDomain = $state('');
@@ -444,63 +458,72 @@
 		<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 			{#each metrics as metric}
 				<div
-					class="relative rounded-lg border border-white/20 bg-white/10 p-6 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
+					class="rounded-xl border border-white/20 border-l-4 bg-white/10 p-5 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15 {metric.blocked
+						? 'border-l-rose-400/70'
+						: 'border-l-emerald-500'}"
 				>
-					<!-- Create Domain Button -->
-					{#if metric.domain}
-						<button
-							onclick={() => openCreateDomainModal(metric.domain)}
-							class="absolute top-2 right-2 rounded-md p-1.5 text-violet-300 transition-colors hover:bg-violet-500/20 hover:text-violet-200"
-							aria-label="Create domain filter"
-							title="Create domain filter"
-						>
-							<Plus class="h-5 w-5" />
-						</button>
-					{/if}
-					<div class="space-y-2 pr-8">
-						{#if metric.domain !== undefined}
-							<h3 class="text-xl font-semibold text-white">{metric.domain}</h3>
-						{/if}
-						{#if metric.client_ip !== undefined}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">Client IP:</span>
-								{metric.client_ip}
-							</p>
-						{/if}
-						{#if metric.timestamp !== undefined}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">Timestamp:</span>
-								{formatTimestamp(metric.timestamp)}
-							</p>
-						{/if}
-						{#if metric.query_type !== undefined && metric.query_type !== null}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">Query Type:</span>
-								{metric.query_type}
-							</p>
-						{/if}
-						{#if metric.protocol !== undefined && metric.protocol !== null}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">Protocol:</span>
-								{metric.protocol}
-							</p>
-						{/if}
-						{#if metric.category_id !== undefined && metric.category_id !== null}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">Category:</span>
-								{getCategoryName(metric.category_id)}
-							</p>
-						{/if}
-						<div class="flex items-center gap-2">
-							<span class="font-medium text-white">Status:</span>
+					<div class="flex items-center justify-between gap-3">
+						<div class="flex min-w-0 items-center gap-2.5">
 							<span
-								class="rounded-full px-2 py-1 text-xs font-medium {metric.blocked
-									? 'bg-red-500/20 text-red-300'
-									: 'bg-green-500/20 text-green-300'}"
-							>
-								{metric.blocked ? 'Blocked' : 'Allowed'}
-							</span>
+								class="h-2.5 w-2.5 shrink-0 rounded-full {metric.blocked
+									? 'bg-rose-400/80'
+									: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]'}"
+								title={metric.blocked ? 'Blocked' : 'Allowed'}
+								aria-hidden="true"
+							></span>
+							{#if metric.domain !== undefined}
+								<h3
+									class="truncate text-lg font-semibold tracking-tight text-violet-500"
+									title={metric.domain}
+								>
+									{metric.domain}
+								</h3>
+							{/if}
 						</div>
+						{#if metric.domain}
+							<button
+								onclick={() => openCreateDomainModal(metric.domain)}
+								class="shrink-0 rounded-md p-1.5 text-violet-400 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
+								aria-label="Create domain filter"
+								title="Create domain filter"
+							>
+								<Plus class="h-5 w-5" />
+							</button>
+						{/if}
+					</div>
+
+					<div class="mt-3 flex flex-wrap items-center gap-2">
+						{#if metric.category_id !== undefined && metric.category_id !== null}
+							<span
+								class="inline-flex items-center rounded-full border border-violet-500/30 bg-violet-500/15 px-2.5 py-0.5 text-xs font-medium text-violet-300"
+							>
+								{getCategoryName(metric.category_id)}
+							</span>
+						{/if}
+						{#if metric.query_type}
+							<span
+								class="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-[color:var(--shell-muted)]"
+							>
+								{metric.query_type}
+							</span>
+						{/if}
+						{#if metric.protocol}
+							<span
+								class="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-[color:var(--shell-muted)]"
+							>
+								{metric.protocol}
+							</span>
+						{/if}
+						{#if metric.client_ip}
+							<span class="text-xs text-[color:var(--shell-muted)] tabular-nums"
+								>{metric.client_ip}</span
+							>
+						{/if}
+						{#if metric.timestamp}
+							<span class="text-xs text-[color:var(--shell-muted)]"
+								>{formatTimestamp(metric.timestamp)}</span
+							>
+						{/if}
 					</div>
 				</div>
 			{/each}

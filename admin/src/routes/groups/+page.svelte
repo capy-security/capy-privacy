@@ -418,53 +418,53 @@
 				{@const categoryIds = parseIds(group.categories_ids)}
 				{@const clientIds = parseIds(group.clients_ids)}
 				<div
-					class="relative rounded-lg border border-white/20 bg-white/10 p-6 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
+					class="rounded-xl border border-white/20 border-l-4 border-l-violet-500 bg-white/10 p-5 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
 				>
-					<!-- Action Buttons -->
-					<div class="absolute top-2 right-2 flex gap-1">
-						<button
-							onclick={() => openEditModal(group)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-white/20 hover:text-white"
-							aria-label="Edit group"
+					<div class="flex items-center justify-between gap-3">
+						<h3
+							class="min-w-0 truncate text-lg font-semibold tracking-tight text-violet-500"
+							title={group.name ?? undefined}
 						>
-							<PencilSquare class="h-5 w-5" />
-						</button>
-						<button
-							onclick={() => openDeleteModal(group)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-red-500/20 hover:text-red-300"
-							aria-label="Delete group"
-						>
-							<Trash class="h-5 w-5" />
-						</button>
+							{group.name || 'Untitled'}
+						</h3>
+						<div class="flex shrink-0 items-center gap-0.5">
+							<button
+								onclick={() => openEditModal(group)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)]"
+								aria-label="Edit group"
+							>
+								<PencilSquare class="h-5 w-5" />
+							</button>
+							<button
+								onclick={() => openDeleteModal(group)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-red-500/20 hover:text-red-300"
+								aria-label="Delete group"
+							>
+								<Trash class="h-5 w-5" />
+							</button>
+						</div>
 					</div>
-					<div class="space-y-2 pr-12">
-						{#if group.id !== undefined}
-							<div class="text-xs text-gray-400">ID: {group.id}</div>
-						{/if}
-						{#if group.name !== undefined}
-							<h3 class="text-xl font-semibold text-white">{group.name}</h3>
-						{/if}
 
-						<!-- Relationships -->
-						{#if categoryIds.length > 0 || clientIds.length > 0}
-							<div class="mt-3 rounded-md border border-violet-500/30 bg-violet-500/10 p-2">
-								{#if categoryIds.length > 0}
-									<div class="mt-1 text-xs text-gray-300">
-										<span class="font-medium text-violet-300">Categories:</span>
-										{' '}
-										{categoryIds.map((id) => getCategoryName(id)).join(', ')}
-									</div>
-								{/if}
-								{#if clientIds.length > 0}
-									<div class="mt-1 text-xs text-gray-300">
-										<span class="font-medium text-violet-300">Clients:</span>
-										{' '}
-										{clientIds.map((id) => getClientName(id)).join(', ')}
-									</div>
-								{/if}
-							</div>
-						{/if}
-					</div>
+					{#if categoryIds.length > 0 || clientIds.length > 0}
+						<div class="mt-3 flex flex-wrap items-center gap-2">
+							{#each categoryIds as id (id)}
+								<span
+									class="inline-flex items-center rounded-full border border-violet-500/30 bg-violet-500/15 px-2.5 py-0.5 text-xs font-medium text-violet-300"
+								>
+									{getCategoryName(id)}
+								</span>
+							{/each}
+							{#each clientIds as id (id)}
+								<span
+									class="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-[color:var(--shell-muted)]"
+								>
+									{getClientName(id)}
+								</span>
+							{/each}
+						</div>
+					{:else if group.id !== undefined}
+						<p class="mt-3 text-xs text-[color:var(--shell-muted)]">#{group.id}</p>
+					{/if}
 				</div>
 			{/each}
 		</div>

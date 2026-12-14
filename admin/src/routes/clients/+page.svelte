@@ -316,60 +316,52 @@
 		<!-- Clients Grid -->
 		<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 			{#each clients as client}
+				{@const title = client.name?.trim() || client.ip}
 				<div
-					class="relative rounded-lg border border-white/20 bg-white/10 p-6 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
+					class="rounded-xl border border-white/20 border-l-4 border-l-violet-500 bg-white/10 p-5 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
 				>
-					<!-- Action Buttons -->
-					<div class="absolute top-2 right-2 flex gap-1">
-						<button
-							onclick={() => openEditModal(client)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-white/20 hover:text-white"
-							aria-label="Edit client"
+					<div class="flex items-center justify-between gap-3">
+						<h3
+							class="min-w-0 truncate text-lg font-semibold tracking-tight text-violet-500"
+							title={title}
 						>
-							<PencilSquare class="h-5 w-5" />
-						</button>
-						<button
-							onclick={() => openDeleteModal(client)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-red-500/20 hover:text-red-300"
-							aria-label="Delete client"
-						>
-							<Trash class="h-5 w-5" />
-						</button>
+							{title}
+						</h3>
+						<div class="flex shrink-0 items-center gap-0.5">
+							<button
+								onclick={() => openEditModal(client)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)]"
+								aria-label="Edit client"
+							>
+								<PencilSquare class="h-5 w-5" />
+							</button>
+							<button
+								onclick={() => openDeleteModal(client)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-red-500/20 hover:text-red-300"
+								aria-label="Delete client"
+							>
+								<Trash class="h-5 w-5" />
+							</button>
+						</div>
 					</div>
-					<div class="space-y-2">
-						{#if client.id !== undefined}
-							<div class="text-xs text-gray-400">ID: {client.id}</div>
-						{/if}
-						{#if client.name !== undefined}
-							<h3 class="text-xl font-semibold text-white">{client.name}</h3>
-						{:else if client.ip !== undefined}
-							<h3 class="text-xl font-semibold text-white">{client.ip}</h3>
-						{/if}
-						{#if client.ip !== undefined}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">IP Address:</span>
+
+					<div class="mt-3 flex flex-wrap items-center gap-2">
+						{#if client.ip}
+							<span
+								class="inline-flex items-center rounded-full border border-violet-500/30 bg-violet-500/15 px-2.5 py-0.5 text-xs font-medium text-violet-300 tabular-nums"
+							>
 								{client.ip}
-							</p>
+							</span>
 						{/if}
-						{#if client.name !== undefined}
-							<p class="text-gray-300">
-								<span class="font-medium text-white">Name:</span>
-								{client.name}
-							</p>
+						{#if client.id !== undefined}
+							<span class="text-xs text-[color:var(--shell-muted)]">#{client.id}</span>
 						{/if}
-						{#if client.description !== undefined && client.description !== null}
-							<p class="text-sm text-gray-400">{client.description}</p>
-						{/if}
-						<!-- Display any other fields -->
-						{#each Object.entries(client) as [key, value]}
-							{#if !['id', 'ip', 'name', 'description'].includes(key) && value !== null && value !== undefined}
-								<div class="text-sm">
-									<span class="font-medium text-gray-300">{key}:</span>
-									<span class="ml-2 text-gray-400">{String(value)}</span>
-								</div>
-							{/if}
-						{/each}
 					</div>
+					{#if client.description}
+						<p class="mt-2 line-clamp-2 text-sm text-[color:var(--shell-muted)]">
+							{client.description}
+						</p>
+					{/if}
 				</div>
 			{/each}
 		</div>

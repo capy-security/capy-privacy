@@ -305,7 +305,7 @@
 			sortDesc = !sortDesc;
 		} else {
 			sortField = field;
-			sortDesc = field === 'query_count' || field === 'allowed';
+			sortDesc = field === 'query_count';
 		}
 		currentPage = 1;
 	}

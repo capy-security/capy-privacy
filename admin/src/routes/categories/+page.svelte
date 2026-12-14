@@ -310,45 +310,40 @@
 		<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 			{#each categories as category}
 				<div
-					class="relative rounded-lg border border-white/20 bg-white/10 p-6 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
+					class="rounded-xl border border-white/20 border-l-4 border-l-violet-500 bg-white/10 p-5 shadow-lg backdrop-blur-sm transition-all hover:bg-white/15"
 				>
-					<!-- Action Buttons -->
-					<div class="absolute top-2 right-2 flex gap-1">
-						<button
-							onclick={() => openEditModal(category)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-white/20 hover:text-white"
-							aria-label="Edit category"
+					<div class="flex items-center justify-between gap-3">
+						<h3
+							class="min-w-0 truncate text-lg font-semibold tracking-tight text-violet-500"
+							title={category.name ?? undefined}
 						>
-							<PencilSquare class="h-5 w-5" />
-						</button>
-						<button
-							onclick={() => openDeleteModal(category)}
-							class="rounded-md p-1.5 text-gray-300 transition-colors hover:bg-red-500/20 hover:text-red-300"
-							aria-label="Delete category"
-						>
-							<Trash class="h-5 w-5" />
-						</button>
+							{category.name || 'Untitled'}
+						</h3>
+						<div class="flex shrink-0 items-center gap-0.5">
+							<button
+								onclick={() => openEditModal(category)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)]"
+								aria-label="Edit category"
+							>
+								<PencilSquare class="h-5 w-5" />
+							</button>
+							<button
+								onclick={() => openDeleteModal(category)}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-red-500/20 hover:text-red-300"
+								aria-label="Delete category"
+							>
+								<Trash class="h-5 w-5" />
+							</button>
+						</div>
 					</div>
-					<div class="space-y-2">
-						{#if category.id !== undefined}
-							<div class="text-xs text-gray-400">ID: {category.id}</div>
-						{/if}
-						{#if category.name !== undefined}
-							<h3 class="text-xl font-semibold text-white">{category.name}</h3>
-						{/if}
-						{#if category.description !== undefined}
-							<p class="text-sm text-gray-400">{category.description}</p>
-						{/if}
-						<!-- Display any other fields -->
-						{#each Object.entries(category) as [key, value]}
-							{#if !['id', 'name', 'description'].includes(key) && value !== null && value !== undefined}
-								<div class="text-sm">
-									<span class="font-medium text-gray-300">{key}:</span>
-									<span class="ml-2 text-gray-400">{String(value)}</span>
-								</div>
-							{/if}
-						{/each}
-					</div>
+
+					{#if category.description}
+						<p class="mt-3 line-clamp-2 text-sm text-[color:var(--shell-muted)]">
+							{category.description}
+						</p>
+					{:else if category.id !== undefined}
+						<p class="mt-3 text-xs text-[color:var(--shell-muted)]">#{category.id}</p>
+					{/if}
 				</div>
 			{/each}
 		</div>
