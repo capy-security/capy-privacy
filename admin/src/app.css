@@ -45,8 +45,8 @@ html[data-theme='light'] {
 	--shell-surface: rgba(255, 255, 255, 0.72);
 	--shell-surface-strong: rgba(255, 255, 255, 0.92);
 	--shell-border: rgba(91, 33, 182, 0.16);
-	--shell-text: #1e1235;
-	--shell-muted: #5c4d78;
+	--shell-text: #3f3f46;
+	--shell-muted: #71717a;
 	--shell-accent: #7c3aed;
 	--shell-accent-soft: rgba(124, 58, 237, 0.14);
 	--shell-on-accent: #ffffff;
