@@ -1,23 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+import logging
 from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from peewee import SqliteDatabase
+from pydantic import BaseModel, Field
+
 from api.database import get_database_fastapi, populate_database
+from api.models.api import ApiResponse
 from api.models.user import (
-    UserDB,
+    LoginRequest,
     User,
+    UserDB,
     UserRequest,
     UserRole,
-    LoginRequest,
 )
-from api.models.api import ApiResponse
 from api.security import (
-    verify_password,
-    create_token,
     check_authorization,
+    create_token,
+    verify_password,
 )
-from peewee import SqliteDatabase
-import logging
-
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +99,6 @@ async def create_admin(
 
     # check if user table is empty
     if UserDB.select().count() == 0:
-
         if not admin_request.password:
             raise HTTPException(
                 status_code=400,

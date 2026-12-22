@@ -1,5 +1,5 @@
-from logging.config import dictConfig
 import logging
+from logging.config import dictConfig
 
 logging_config_fastapi = {
     "version": 1,

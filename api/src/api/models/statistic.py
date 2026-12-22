@@ -1,14 +1,15 @@
-from pydantic import BaseModel, Field, ConfigDict
-from api.models.domain import DomainDB
-from peewee import (
-    Model,
-    AutoField,
-    CharField,
-    IntegerField,
-    ForeignKeyField,
-)
 import logging
 
+from peewee import (
+    AutoField,
+    CharField,
+    ForeignKeyField,
+    IntegerField,
+    Model,
+)
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.models.domain import DomainDB
 
 LOGGER = logging.getLogger(__name__)
 

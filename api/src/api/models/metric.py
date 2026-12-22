@@ -1,16 +1,17 @@
-from pydantic import BaseModel, Field, ConfigDict
-from api.models.category import CategoryDB
-from peewee import (
-    Model,
-    AutoField,
-    CharField,
-    BooleanField,
-    DateTimeField,
-    ForeignKeyField,
-)
 import logging
 from datetime import datetime
 
+from peewee import (
+    AutoField,
+    BooleanField,
+    CharField,
+    DateTimeField,
+    ForeignKeyField,
+    Model,
+)
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.models.category import CategoryDB
 
 LOGGER = logging.getLogger(__name__)
 

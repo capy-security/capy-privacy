@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from typing import Iterable
+from collections.abc import Iterable
 
 from api.dnsdist_console import DnsdistConsole
 
@@ -107,7 +107,7 @@ def try_add_allowed_ip(ip: str) -> bool:
     try:
         add_allowed_ip(ip)
         return True
-    except Exception as e:
+    except (OSError, RuntimeError, ConnectionError, TimeoutError) as e:
         logger.error(f"Failed to addACL({ip!r}) on dnsdist: {e}")
         return False
 
@@ -116,7 +116,7 @@ def try_remove_allowed_ip(ip: str) -> bool:
     try:
         remove_allowed_ip(ip)
         return True
-    except Exception as e:
+    except (OSError, RuntimeError, ConnectionError, TimeoutError) as e:
         logger.error(f"Failed to rmACL({ip!r}) on dnsdist: {e}")
         return False
 
@@ -125,7 +125,7 @@ def try_sync_acl_from_database() -> bool:
     try:
         sync_acl_from_database()
         return True
-    except Exception as e:
+    except (OSError, RuntimeError, ConnectionError, TimeoutError) as e:
         logger.error(f"Failed to sync dnsdist ACL from database: {e}")
         return False
 

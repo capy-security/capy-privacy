@@ -1,19 +1,19 @@
-from api.api.auth import router as router_auth
-from api.api.database import router as router_database
-from api.api.metrics import router as router_metrics
-from api.api.system import router as router_system
-from api.api.setup import router as router_setup
-from api.configuration import api_conf
-from api.logging import setup_logging
-from api.database import get_database_fastapi, close_database
-from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-
 # from fastapi.staticfiles import StaticFiles
 import asyncio
 import logging
+from contextlib import asynccontextmanager
 
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from api.api.auth import router as router_auth
+from api.api.database import router as router_database
+from api.api.metrics import router as router_metrics
+from api.api.setup import router as router_setup
+from api.api.system import router as router_system
+from api.configuration import api_conf
+from api.database import close_database, get_database_fastapi
+from api.logging import setup_logging
 
 # setup logging
 setup_logging()
@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
     from api.dnsdist_acl import sync_acl_with_retry
 
     logger.info("starting API...")
-    logger.info(f"origins: {str(api_conf.origins)}")
+    logger.info(f"origins: {api_conf.origins!s}")
     get_database_fastapi()
     logger.info("Database connected and tables created")
     # Push allowed_ip → dnsdist ACL in the background (core may still be starting).

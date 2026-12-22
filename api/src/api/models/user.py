@@ -1,13 +1,13 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+import logging
+from enum import IntEnum
+
 from peewee import (
-    Model,
     AutoField,
     CharField,
     IntegerField,
+    Model,
 )
-from enum import IntEnum
-from typing import Optional
-import logging
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # Import hash_password only when needed to avoid circular imports
 # We'll use a lazy import in the validator
@@ -37,7 +37,7 @@ class AdminRequest(BaseModel):
             },
         },
     )
-    display_name: Optional[str] = Field(
+    display_name: str | None = Field(
         min_length=1, max_length=64, title="User display name", default="Root Admin"
     )
     email: str = Field(
@@ -46,7 +46,7 @@ class AdminRequest(BaseModel):
         title="User email",
         pattern=email_pattern,
     )
-    password: Optional[str] = Field(
+    password: str | None = Field(
         min_length=1, max_length=1024, title="Password", default="password"
     )
     role: UserRole = UserRole.ADMIN
@@ -54,7 +54,7 @@ class AdminRequest(BaseModel):
 
 class UserRequest(BaseModel):
     id: int | None = Field(default=None, title="User ID")
-    display_name: Optional[str] = Field(
+    display_name: str | None = Field(
         min_length=1, max_length=64, title="User display name", default="Unknown User"
     )
     email: str | None = Field(
@@ -64,10 +64,10 @@ class UserRequest(BaseModel):
         pattern=email_pattern,
         default=None,
     )
-    password: Optional[str] = Field(
+    password: str | None = Field(
         min_length=1, max_length=1024, title="Password", default=None
     )
-    role: Optional[UserRole] = Field(title="User role", default=UserRole.USER)
+    role: UserRole | None = Field(title="User role", default=UserRole.USER)
 
 
 class LoginRequest(BaseModel):
@@ -101,7 +101,7 @@ class User(BaseModel):
         title="User email",
         pattern=email_pattern,
     )
-    password: Optional[str] = Field(
+    password: str | None = Field(
         min_length=1,
         max_length=1024,
         title="Password",
@@ -111,7 +111,7 @@ class User(BaseModel):
 
     @field_validator("password", mode="before")
     @classmethod
-    def hash_password_if_needed(cls, v: Optional[str]) -> str:
+    def hash_password_if_needed(cls, v: str | None) -> str:
         """
         Automatically hash plain text passwords using Pydantic v2 field validator.
 

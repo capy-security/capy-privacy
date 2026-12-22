@@ -1,18 +1,19 @@
-from api.database import get_database_fastapi, get_database_path
-from api.models.api import ApiResponse
-from api.security import check_authorization
-from fastapi import APIRouter, Depends, HTTPException
-from peewee import SqliteDatabase
-from typing import Annotated
 import asyncio
 import ipaddress
 import logging
 import os
 import platform
-import psutil
 import shutil
 import socket
+from typing import Annotated
 
+import psutil
+from fastapi import APIRouter, Depends, HTTPException
+from peewee import SqliteDatabase
+
+from api.database import get_database_fastapi, get_database_path
+from api.models.api import ApiResponse
+from api.security import check_authorization
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ async def _probe_tcp(host: str, port: int) -> bool:
             timeout=CORE_PROBE_TIMEOUT,
         )
         return True
-    except (OSError, asyncio.TimeoutError):
+    except (TimeoutError, OSError):
         return False
 
 
@@ -49,7 +50,7 @@ def _probe_udp_53(host: str) -> bool:
             sock.sendto(_DNS_QUERY_EXAMPLE_COM, (host, 53))
             sock.recvfrom(512)
         return True
-    except (OSError, socket.timeout):
+    except (TimeoutError, OSError):
         return False
 
 
@@ -253,7 +254,7 @@ async def get_database_size(
         return response
 
     except Exception as e:
-        logger.error(f"Error getting database size: {str(e)}", exc_info=True)
+        logger.exception("Error getting database size")
         raise HTTPException(
-            status_code=500, detail=f"Error getting database size: {str(e)}"
+            status_code=500, detail=f"Error getting database size: {e!s}"
         )

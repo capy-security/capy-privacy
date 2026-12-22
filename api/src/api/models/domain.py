@@ -1,15 +1,16 @@
-from enum import IntEnum
-from pydantic import BaseModel, Field, ConfigDict
-from api.models.category import CategoryDB
-from peewee import (
-    Model,
-    AutoField,
-    CharField,
-    BooleanField,
-    ForeignKeyField,
-)
 import logging
+from enum import IntEnum
 
+from peewee import (
+    AutoField,
+    BooleanField,
+    CharField,
+    ForeignKeyField,
+    Model,
+)
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.models.category import CategoryDB
 
 LOGGER = logging.getLogger(__name__)
 
@@ -67,7 +68,7 @@ class DomainDB(Model):
                     id={self.id},
                     name={self.name},
                     category_id={self.category},
-                    isactive={str(self.isactive)},
+                    isactive={self.isactive!s},
                     ip={self.ip}
                 )>"""
 

@@ -1,12 +1,12 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator
-from peewee import (
-    Model,
-    AutoField,
-    CharField,
-)
 import ipaddress
 import logging
 
+from peewee import (
+    AutoField,
+    CharField,
+    Model,
+)
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 LOGGER = logging.getLogger(__name__)
 

@@ -1,15 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import logging
+from datetime import datetime
 from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from peewee import SqliteDatabase, fn
+
 from api.database import get_database_fastapi
 from api.models.allowed_ip import AllowedIPDB, find_matching_allow_entry
+from api.models.api import ApiResponse
 from api.models.client import ClientDB
 from api.models.metric import MetricDB
-from api.models.api import ApiResponse
 from api.security import check_authorization
-from peewee import SqliteDatabase, fn
-from datetime import datetime
-import logging
-
 
 logger = logging.getLogger(__name__)
 
@@ -99,8 +100,8 @@ async def clean_metrics(
         return response
 
     except Exception as e:
-        logger.error(f"Error cleaning metrics: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error cleaning metrics: {str(e)}")
+        logger.exception("Error cleaning metrics")
+        raise HTTPException(status_code=500, detail=f"Error cleaning metrics: {e!s}")
 
 
 @router.get("/domains_statistics/")
@@ -167,9 +168,9 @@ async def domains_statistics(
         return response
 
     except Exception as e:
-        logger.error(f"Error retrieving domain statistics: {str(e)}", exc_info=True)
+        logger.exception("Error retrieving domain statistics")
         raise HTTPException(
-            status_code=500, detail=f"Error retrieving domain statistics: {str(e)}"
+            status_code=500, detail=f"Error retrieving domain statistics: {e!s}"
         )
 
 
@@ -211,15 +212,12 @@ async def client_ips(
         ]
         clients_by_ip = {row.ip: row for row in ClientDB.select()}
 
-        rows = (
-            MetricDB.select(
-                MetricDB.client_ip,
-                fn.COUNT(MetricDB.id).alias("query_count"),
-                fn.MAX(MetricDB.timestamp).alias("last_seen"),
-                fn.MIN(MetricDB.timestamp).alias("first_seen"),
-            )
-            .group_by(MetricDB.client_ip)
-        )
+        rows = MetricDB.select(
+            MetricDB.client_ip,
+            fn.COUNT(MetricDB.id).alias("query_count"),
+            fn.MAX(MetricDB.timestamp).alias("last_seen"),
+            fn.MIN(MetricDB.timestamp).alias("first_seen"),
+        ).group_by(MetricDB.client_ip)
 
         results: list[dict] = []
         for row in rows:
@@ -265,9 +263,7 @@ async def client_ips(
         ip_filter = (filter_ip or "").strip().lower()
         if ip_filter:
             results = [
-                item
-                for item in results
-                if ip_filter in str(item["client_ip"]).lower()
+                item for item in results if ip_filter in str(item["client_ip"]).lower()
             ]
 
         descending = order_by.startswith("-")
@@ -302,7 +298,7 @@ async def client_ips(
         return response
 
     except Exception as e:
-        logger.error(f"Error retrieving client IPs: {str(e)}", exc_info=True)
+        logger.exception("Error retrieving client IPs")
         raise HTTPException(
-            status_code=500, detail=f"Error retrieving client IPs: {str(e)}"
+            status_code=500, detail=f"Error retrieving client IPs: {e!s}"
         )

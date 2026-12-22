@@ -1,13 +1,14 @@
+import logging
+import os
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from peewee import SqliteDatabase
+
 from api.database import get_database_fastapi, get_database_path
 from api.models.api import ApiResponse
 from api.models.user import UserDB
 from api.security import check_authorization
-from fastapi import APIRouter, Depends, HTTPException
-from typing import Annotated
-from peewee import SqliteDatabase
-import logging
-import os
-
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +133,7 @@ async def get_database_size(
         return response
 
     except Exception as e:
-        logger.error(f"Error getting database size: {str(e)}", exc_info=True)
+        logger.exception("Error getting database size")
         raise HTTPException(
-            status_code=500, detail=f"Error getting database size: {str(e)}"
+            status_code=500, detail=f"Error getting database size: {e!s}"
         )

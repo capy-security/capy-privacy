@@ -1,20 +1,25 @@
-from fastapi import APIRouter, Query, Depends, HTTPException
+import logging
 from typing import Annotated
-from peewee import SqliteDatabase, Model, BooleanField, IntegerField
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from peewee import BooleanField, IntegerField, Model, SqliteDatabase
+
 from api.database import get_database_fastapi
-from api.models.api import ApiResponse
-from api.dnsdist_acl import try_add_allowed_ip, try_remove_allowed_ip, try_sync_acl_from_database
+from api.dnsdist_acl import (
+    try_add_allowed_ip,
+    try_remove_allowed_ip,
+    try_sync_acl_from_database,
+)
 from api.models.allowed_ip import AllowedIP, AllowedIPDB
+from api.models.api import ApiResponse
 from api.models.category import Category, CategoryDB
 from api.models.client import Client, ClientDB
 from api.models.domain import Domain, DomainDB
-from api.models.group import Group, GroupDB, AssociationCategories, AssociationClients
+from api.models.group import AssociationCategories, AssociationClients, Group, GroupDB
 from api.models.metric import Metric, MetricDB
 from api.models.statistic import Statistic, StatisticDB
 from api.models.user import User, UserDB
 from api.security import check_authorization
-import logging
-
 
 logger = logging.getLogger(__name__)
 
@@ -131,14 +136,31 @@ def build_list_query(
 
 
 # Common query parameters used by every list endpoint
-LIST_PARAMS = dict(
-    page_number=(int, Query(title="Page number (0 = last page)", ge=0, default=1)),
-    items_per_page=(int, Query(title="Items per page", ge=1, le=1000, default=100)),
-    order_by=(str | None, Query(title="Order by field (prefix with - for desc)", pattern="^-?[a-zA-Z0-9_]+$", default=None)),
-    filter_field=(str | None, Query(title="Field to filter on", pattern="^[a-zA-Z0-9_]+$", default=None)),
-    filter_value=(str | None, Query(title="Value to filter by", default=None)),
-    filter_operator=(str, Query(title="Filter operator", pattern="^(eq|ne|gt|lt|gte|lte|like|in)$", default="eq")),
-)
+LIST_PARAMS = {
+    "page_number": (int, Query(title="Page number (0 = last page)", ge=0, default=1)),
+    "items_per_page": (int, Query(title="Items per page", ge=1, le=1000, default=100)),
+    "order_by": (
+        str | None,
+        Query(
+            title="Order by field (prefix with - for desc)",
+            pattern="^-?[a-zA-Z0-9_]+$",
+            default=None,
+        ),
+    ),
+    "filter_field": (
+        str | None,
+        Query(title="Field to filter on", pattern="^[a-zA-Z0-9_]+$", default=None),
+    ),
+    "filter_value": (str | None, Query(title="Value to filter by", default=None)),
+    "filter_operator": (
+        str,
+        Query(
+            title="Filter operator",
+            pattern="^(eq|ne|gt|lt|gte|lte|like|in)$",
+            default="eq",
+        ),
+    ),
+}
 
 
 # ============================================================================
@@ -155,12 +177,19 @@ async def list_clients(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List clients with optional filtering, pagination, and ordering."""
     data, total = build_list_query(
-        ClientDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        ClientDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
@@ -174,7 +203,9 @@ async def create_client(
     """Create a new client."""
     new_obj = ClientDB.from_pydantic(client)
     new_obj.save(force_insert=True)
-    return ApiResponse(success=True, message="Created successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Created successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.put("/client/")
@@ -187,17 +218,21 @@ async def update_client(
     if not client.id:
         raise HTTPException(status_code=400, detail="Client ID is required for update")
     if not ClientDB.get_or_none(ClientDB.id == client.id):
-        raise HTTPException(status_code=404, detail=f"Client with id={client.id} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Client with id={client.id} not found"
+        )
     obj = ClientDB.from_pydantic(client)
     obj.save()
-    return ApiResponse(success=True, message="Updated successfully", data=obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Updated successfully", data=obj.to_pydantic()
+    )
 
 
 @router.delete("/client/")
 async def delete_client(
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
-    id: Annotated[int, Query(title="Client ID to delete")] = None,
+    id: Annotated[int | None, Query(title="Client ID to delete")] = None,
 ) -> ApiResponse:
     """Delete a client by id."""
     if id is None:
@@ -225,12 +260,19 @@ async def list_allowed_ips(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List allowed IPs/CIDRs with optional filtering, pagination, and ordering."""
     data, total = build_list_query(
-        AllowedIPDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        AllowedIPDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
@@ -256,7 +298,9 @@ async def create_allowed_ip(
     if not try_add_allowed_ip(new_obj.ip):
         # Console may be down; full sync converges on next successful push.
         try_sync_acl_from_database()
-    return ApiResponse(success=True, message="Allowed successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Allowed successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.delete("/allowed_ip/")
@@ -282,7 +326,9 @@ async def delete_allowed_ip(
     existing.delete_instance()
     if not try_remove_allowed_ip(deleted_data.ip):
         try_sync_acl_from_database()
-    return ApiResponse(success=True, message="Removed from allowlist", data=deleted_data)
+    return ApiResponse(
+        success=True, message="Removed from allowlist", data=deleted_data
+    )
 
 
 # ============================================================================
@@ -299,12 +345,19 @@ async def list_categories(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List categories with optional filtering, pagination, and ordering."""
     data, total = build_list_query(
-        CategoryDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        CategoryDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
@@ -318,7 +371,9 @@ async def create_category(
     """Create a new category."""
     new_obj = CategoryDB.from_pydantic(category)
     new_obj.save(force_insert=True)
-    return ApiResponse(success=True, message="Created successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Created successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.put("/category/")
@@ -329,19 +384,25 @@ async def update_category(
 ) -> ApiResponse:
     """Update an existing category by id."""
     if not category.id:
-        raise HTTPException(status_code=400, detail="Category ID is required for update")
+        raise HTTPException(
+            status_code=400, detail="Category ID is required for update"
+        )
     if not CategoryDB.get_or_none(CategoryDB.id == category.id):
-        raise HTTPException(status_code=404, detail=f"Category with id={category.id} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Category with id={category.id} not found"
+        )
     obj = CategoryDB.from_pydantic(category)
     obj.save()
-    return ApiResponse(success=True, message="Updated successfully", data=obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Updated successfully", data=obj.to_pydantic()
+    )
 
 
 @router.delete("/category/")
 async def delete_category(
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
-    id: Annotated[int, Query(title="Category ID to delete")] = None,
+    id: Annotated[int | None, Query(title="Category ID to delete")] = None,
 ) -> ApiResponse:
     """Delete a category by id."""
     if id is None:
@@ -350,7 +411,9 @@ async def delete_category(
     if not existing:
         raise HTTPException(status_code=404, detail=f"Category with id={id} not found")
     deleted_data = existing.to_pydantic()
-    AssociationCategories.delete().where(AssociationCategories.category == existing).execute()
+    AssociationCategories.delete().where(
+        AssociationCategories.category == existing
+    ).execute()
     existing.delete_instance()
     return ApiResponse(success=True, message="Deleted successfully", data=deleted_data)
 
@@ -369,12 +432,19 @@ async def list_domains(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List domains with optional filtering, pagination, and ordering."""
     data, total = build_list_query(
-        DomainDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        DomainDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
@@ -388,10 +458,14 @@ async def create_domain(
     """Create a new domain. Validates that the referenced category exists."""
     # Validate FK
     if not CategoryDB.get_or_none(CategoryDB.id == domain.category_id):
-        raise HTTPException(status_code=400, detail=f"Category with id={domain.category_id} not found")
+        raise HTTPException(
+            status_code=400, detail=f"Category with id={domain.category_id} not found"
+        )
     new_obj = DomainDB.from_pydantic(domain)
     new_obj.save(force_insert=True)
-    return ApiResponse(success=True, message="Created successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Created successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.put("/domain/")
@@ -404,19 +478,25 @@ async def update_domain(
     if not domain.id:
         raise HTTPException(status_code=400, detail="Domain ID is required for update")
     if not DomainDB.get_or_none(DomainDB.id == domain.id):
-        raise HTTPException(status_code=404, detail=f"Domain with id={domain.id} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Domain with id={domain.id} not found"
+        )
     if not CategoryDB.get_or_none(CategoryDB.id == domain.category_id):
-        raise HTTPException(status_code=400, detail=f"Category with id={domain.category_id} not found")
+        raise HTTPException(
+            status_code=400, detail=f"Category with id={domain.category_id} not found"
+        )
     obj = DomainDB.from_pydantic(domain)
     obj.save()
-    return ApiResponse(success=True, message="Updated successfully", data=obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Updated successfully", data=obj.to_pydantic()
+    )
 
 
 @router.delete("/domain/")
 async def delete_domain(
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
-    id: Annotated[int, Query(title="Domain ID to delete")] = None,
+    id: Annotated[int | None, Query(title="Domain ID to delete")] = None,
 ) -> ApiResponse:
     """Delete a domain by id."""
     if id is None:
@@ -443,20 +523,31 @@ async def list_groups(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List groups with optional filtering, pagination, and ordering."""
     data, total = build_list_query(
-        GroupDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        GroupDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
 
-def _sync_group_associations(group_obj: GroupDB, category_ids: list[int], client_ids: list[int]):
+def _sync_group_associations(
+    group_obj: GroupDB, category_ids: list[int], client_ids: list[int]
+):
     """Replace existing M2M associations for a group with the provided ids."""
     # Categories
-    AssociationCategories.delete().where(AssociationCategories.group == group_obj).execute()
+    AssociationCategories.delete().where(
+        AssociationCategories.group == group_obj
+    ).execute()
     for cat_id in category_ids:
         cat = CategoryDB.get_or_none(CategoryDB.id == cat_id)
         if cat:
@@ -483,7 +574,9 @@ async def create_group(
     """Create a new group with category and client associations."""
     new_obj = GroupDB.create(name=group.name)
     _sync_group_associations(new_obj, group.categories_ids, group.clients_ids)
-    return ApiResponse(success=True, message="Created successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Created successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.put("/group/")
@@ -497,7 +590,9 @@ async def update_group(
         raise HTTPException(status_code=400, detail="Group ID is required for update")
     existing = GroupDB.get_or_none(GroupDB.id == group.id)
     if not existing:
-        raise HTTPException(status_code=404, detail=f"Group with id={group.id} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Group with id={group.id} not found"
+        )
 
     # Update name
     existing.name = group.name
@@ -505,14 +600,16 @@ async def update_group(
 
     # Replace associations
     _sync_group_associations(existing, group.categories_ids, group.clients_ids)
-    return ApiResponse(success=True, message="Updated successfully", data=existing.to_pydantic())
+    return ApiResponse(
+        success=True, message="Updated successfully", data=existing.to_pydantic()
+    )
 
 
 @router.delete("/group/")
 async def delete_group(
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
-    id: Annotated[int, Query(title="Group ID to delete")] = None,
+    id: Annotated[int | None, Query(title="Group ID to delete")] = None,
 ) -> ApiResponse:
     """Delete a group by id, including its associations."""
     if id is None:
@@ -523,7 +620,9 @@ async def delete_group(
     deleted_data = existing.to_pydantic()
 
     # Delete associations first
-    AssociationCategories.delete().where(AssociationCategories.group == existing).execute()
+    AssociationCategories.delete().where(
+        AssociationCategories.group == existing
+    ).execute()
     AssociationClients.delete().where(AssociationClients.group == existing).execute()
     existing.delete_instance()
     return ApiResponse(success=True, message="Deleted successfully", data=deleted_data)
@@ -543,12 +642,19 @@ async def list_metrics(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List metrics with optional filtering, pagination, and ordering."""
     data, total = build_list_query(
-        MetricDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        MetricDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
@@ -561,11 +667,17 @@ async def create_metric(
 ) -> ApiResponse:
     """Create a new metric entry."""
     # Validate optional FK
-    if metric.category_id and not CategoryDB.get_or_none(CategoryDB.id == metric.category_id):
-        raise HTTPException(status_code=400, detail=f"Category with id={metric.category_id} not found")
+    if metric.category_id and not CategoryDB.get_or_none(
+        CategoryDB.id == metric.category_id
+    ):
+        raise HTTPException(
+            status_code=400, detail=f"Category with id={metric.category_id} not found"
+        )
     new_obj = MetricDB.from_pydantic(metric)
     new_obj.save(force_insert=True)
-    return ApiResponse(success=True, message="Created successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Created successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.put("/metric/")
@@ -578,19 +690,27 @@ async def update_metric(
     if not metric.id:
         raise HTTPException(status_code=400, detail="Metric ID is required for update")
     if not MetricDB.get_or_none(MetricDB.id == metric.id):
-        raise HTTPException(status_code=404, detail=f"Metric with id={metric.id} not found")
-    if metric.category_id and not CategoryDB.get_or_none(CategoryDB.id == metric.category_id):
-        raise HTTPException(status_code=400, detail=f"Category with id={metric.category_id} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Metric with id={metric.id} not found"
+        )
+    if metric.category_id and not CategoryDB.get_or_none(
+        CategoryDB.id == metric.category_id
+    ):
+        raise HTTPException(
+            status_code=400, detail=f"Category with id={metric.category_id} not found"
+        )
     obj = MetricDB.from_pydantic(metric)
     obj.save()
-    return ApiResponse(success=True, message="Updated successfully", data=obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Updated successfully", data=obj.to_pydantic()
+    )
 
 
 @router.delete("/metric/")
 async def delete_metric(
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
-    id: Annotated[int, Query(title="Metric ID to delete")] = None,
+    id: Annotated[int | None, Query(title="Metric ID to delete")] = None,
 ) -> ApiResponse:
     """Delete a metric by id."""
     if id is None:
@@ -617,12 +737,19 @@ async def list_statistics(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List statistics with optional filtering, pagination, and ordering."""
     data, total = build_list_query(
-        StatisticDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        StatisticDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
@@ -635,10 +762,14 @@ async def create_statistic(
 ) -> ApiResponse:
     """Create a new statistic entry. Validates that the referenced domain exists."""
     if not DomainDB.get_or_none(DomainDB.id == statistic.domain_id):
-        raise HTTPException(status_code=400, detail=f"Domain with id={statistic.domain_id} not found")
+        raise HTTPException(
+            status_code=400, detail=f"Domain with id={statistic.domain_id} not found"
+        )
     new_obj = StatisticDB.from_pydantic(statistic)
     new_obj.save(force_insert=True)
-    return ApiResponse(success=True, message="Created successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Created successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.put("/statistic/")
@@ -649,21 +780,29 @@ async def update_statistic(
 ) -> ApiResponse:
     """Update an existing statistic by id."""
     if not statistic.id:
-        raise HTTPException(status_code=400, detail="Statistic ID is required for update")
+        raise HTTPException(
+            status_code=400, detail="Statistic ID is required for update"
+        )
     if not StatisticDB.get_or_none(StatisticDB.id == statistic.id):
-        raise HTTPException(status_code=404, detail=f"Statistic with id={statistic.id} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Statistic with id={statistic.id} not found"
+        )
     if not DomainDB.get_or_none(DomainDB.id == statistic.domain_id):
-        raise HTTPException(status_code=400, detail=f"Domain with id={statistic.domain_id} not found")
+        raise HTTPException(
+            status_code=400, detail=f"Domain with id={statistic.domain_id} not found"
+        )
     obj = StatisticDB.from_pydantic(statistic)
     obj.save()
-    return ApiResponse(success=True, message="Updated successfully", data=obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Updated successfully", data=obj.to_pydantic()
+    )
 
 
 @router.delete("/statistic/")
 async def delete_statistic(
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
-    id: Annotated[int, Query(title="Statistic ID to delete")] = None,
+    id: Annotated[int | None, Query(title="Statistic ID to delete")] = None,
 ) -> ApiResponse:
     """Delete a statistic by id."""
     if id is None:
@@ -690,12 +829,19 @@ async def list_users(
     order_by: Annotated[str | None, Query(pattern="^-?[a-zA-Z0-9_]+$")] = None,
     filter_field: Annotated[str | None, Query(pattern="^[a-zA-Z0-9_]+$")] = None,
     filter_value: Annotated[str | None, Query()] = None,
-    filter_operator: Annotated[str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")] = "eq",
+    filter_operator: Annotated[
+        str, Query(pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
+    ] = "eq",
 ) -> ApiResponse:
     """List users with optional filtering, pagination, and ordering. Passwords are masked."""
     data, total = build_list_query(
-        UserDB, page_number, items_per_page, order_by,
-        filter_field, filter_value, filter_operator,
+        UserDB,
+        page_number,
+        items_per_page,
+        order_by,
+        filter_field,
+        filter_value,
+        filter_operator,
     )
     return ApiResponse(success=True, message=str(total), data=data)
 
@@ -708,10 +854,14 @@ async def create_user(
 ) -> ApiResponse:
     """Create a new user. Plain-text passwords are automatically hashed by the User model."""
     if not user.password or user.password == "********":
-        raise HTTPException(status_code=400, detail="A valid password is required to create a user")
+        raise HTTPException(
+            status_code=400, detail="A valid password is required to create a user"
+        )
     new_obj = UserDB.from_pydantic(user)
     new_obj.save(force_insert=True)
-    return ApiResponse(success=True, message="Created successfully", data=new_obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Created successfully", data=new_obj.to_pydantic()
+    )
 
 
 @router.put("/user/")
@@ -733,14 +883,16 @@ async def update_user(
 
     obj = UserDB.from_pydantic(user)
     obj.save()
-    return ApiResponse(success=True, message="Updated successfully", data=obj.to_pydantic())
+    return ApiResponse(
+        success=True, message="Updated successfully", data=obj.to_pydantic()
+    )
 
 
 @router.delete("/user/")
 async def delete_user(
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
-    id: Annotated[int, Query(title="User ID to delete")] = None,
+    id: Annotated[int | None, Query(title="User ID to delete")] = None,
 ) -> ApiResponse:
     """Delete a user by id."""
     if id is None:

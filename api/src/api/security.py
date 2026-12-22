@@ -1,12 +1,13 @@
-from fastapi import Header, status, Request
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError
+from fastapi import Header, HTTPException, Request, status
+
 from api.configuration import api_conf
 from api.models.user import User, UserRole
-from fastapi import HTTPException
-from typing import Annotated
-from argon2 import PasswordHasher
-from datetime import datetime, timedelta, timezone
-import jwt
-
 
 # Map function names to required roles
 # Functions that require ADMIN role
@@ -135,7 +136,7 @@ def create_token(user: User, expires_delta: timedelta | None = None) -> str:
     if expires_delta is None:
         expires_delta = timedelta(hours=24)
 
-    expire = datetime.now(timezone.utc) + expires_delta
+    expire = datetime.now(UTC) + expires_delta
 
     # Create JWT payload
     payload = {
@@ -144,7 +145,7 @@ def create_token(user: User, expires_delta: timedelta | None = None) -> str:
         "display_name": user.display_name,
         "role": user.role.value if hasattr(user.role, "value") else user.role,
         "exp": expire,  # Expiration time
-        "iat": datetime.now(timezone.utc),  # Issued at
+        "iat": datetime.now(UTC),  # Issued at
     }
 
     # Encode the token using the secret from configuration
@@ -216,6 +217,6 @@ def verify_password(password: str, hashed_password: str) -> bool:
     try:
         _password_hasher.verify(hashed_password, password)
         return True
-    except Exception:
-        # Argon2 raises an exception if verification fails
+    except VerificationError:
+        # Argon2 raises VerificationError (and subclasses) if verification fails
         return False

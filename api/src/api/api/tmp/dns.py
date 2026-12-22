@@ -1,16 +1,24 @@
-from fastapi import APIRouter, Path, Query, Depends, HTTPException
+import logging
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from peewee import (
+    BooleanField,
+    IntegerField,
+    IntegrityError,
+    Model,
+    ModelSelect,
+    SqliteDatabase,
+)
 from pydantic import BaseModel, ValidationError
-from typing import Annotated, Dict, Any
-from api.database import tables, Tables, get_database_fastapi
+
+from api.database import Tables, get_database_fastapi, tables
 from api.load import load_ads_domains
 from api.models.api import ApiResponse
-from api.models.group import AssociationCategories, AssociationClients
 from api.models.category import CategoryDB
 from api.models.client import ClientDB
+from api.models.group import AssociationCategories, AssociationClients
 from api.security import check_authorization
-from peewee import Model, SqliteDatabase, ModelSelect, BooleanField, IntegerField
-import logging
-
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +106,7 @@ async def read_object(
     page_number: Annotated[int, Query(title="page element", ge=0)] = 1,
     items_per_page: Annotated[int, Query(title="Max per page", ge=1, te=1000)] = 100,
     order_by: Annotated[
-        str,
+        str | None,
         Query(
             title="Order by",
             pattern="^[a-zA-Z0-9_-]+$",
@@ -106,9 +114,9 @@ async def read_object(
     ] = None,
     # Filter parameters
     filter_field: Annotated[
-        str, Query(title="Field to filter on", pattern="^[a-zA-Z0-9_-]+$")
+        str | None, Query(title="Field to filter on", pattern="^[a-zA-Z0-9_-]+$")
     ] = None,
-    filter_value: Annotated[str, Query(title="Value to filter by")] = None,
+    filter_value: Annotated[str | None, Query(title="Value to filter by")] = None,
     filter_operator: Annotated[
         str, Query(title="Filter operator", pattern="^(eq|ne|gt|lt|gte|lte|like|in)$")
     ] = "eq",
@@ -169,7 +177,7 @@ async def read_object(
                     values.append(converted_v)
                 except ValueError as e:
                     response.message = (
-                        f"Invalid value in 'in' operator: {v.strip()} - {str(e)}"
+                        f"Invalid value in 'in' operator: {v.strip()} - {e!s}"
                     )
                     response.data = {"error": "Invalid filter value type"}
                     return response
@@ -236,7 +244,7 @@ async def read_object(
 @router.post("/{table}/")
 async def create_object(
     table: Annotated[Tables, Path(title="DB table name")],
-    data: Dict[str, Any],
+    data: dict[str, Any],
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
 ) -> ApiResponse:
@@ -253,8 +261,9 @@ async def create_object(
         dummy = model_class(**create_data)
         dummy.to_pydantic()
     except ValidationError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-    except Exception:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except AttributeError:
+        # Model has no to_pydantic(); skip pydantic pre-validation
         pass
 
     # Special handling for Group table which has many-to-many relationships
@@ -281,7 +290,7 @@ async def create_object(
                 AssociationCategories.create(group=new_obj, category=category)
             except CategoryDB.DoesNotExist:
                 logger.warning(f"Category with id {category_id} not found, skipping")
-            except Exception as e:
+            except IntegrityError as e:
                 logger.error(f"Error creating category association: {e}")
 
         # Create association records for clients
@@ -291,7 +300,7 @@ async def create_object(
                 AssociationClients.create(group=new_obj, client=client)
             except ClientDB.DoesNotExist:
                 logger.warning(f"Client with id {client_id} not found, skipping")
-            except Exception as e:
+            except IntegrityError as e:
                 logger.error(f"Error creating client association: {e}")
 
     else:
@@ -309,7 +318,7 @@ async def create_object(
 @router.put("/{table}/")
 async def update_object(
     table: Annotated[Tables, Path(title="DB table name")],
-    data: Dict[str, Any],
+    data: dict[str, Any],
     database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
     authorization: Annotated[str, Depends(check_authorization)],
     key_field: Annotated[
@@ -366,7 +375,7 @@ async def update_object(
         }
 
         # Validate that all fields exist in the model (excluding association fields)
-        for field_name in update_data.keys():
+        for field_name in update_data:
             if not hasattr(model_class, field_name):
                 raise HTTPException(
                     status_code=400,
@@ -413,7 +422,7 @@ async def update_object(
                     logger.warning(
                         f"Category with id {category_id} not found, skipping"
                     )
-                except Exception as e:
+                except IntegrityError as e:
                     logger.error(f"Error updating category association: {e}")
 
         if client_ids is not None:
@@ -429,7 +438,7 @@ async def update_object(
                     AssociationClients.create(group=group_obj, client=client)
                 except ClientDB.DoesNotExist:
                     logger.warning(f"Client with id {client_id} not found, skipping")
-                except Exception as e:
+                except IntegrityError as e:
                     logger.error(f"Error updating client association: {e}")
 
         # Fetch and return the updated object
@@ -451,7 +460,7 @@ async def update_object(
         )
 
     # Validate that all fields exist in the model
-    for field_name in update_data.keys():
+    for field_name in update_data:
         if not hasattr(model_class, field_name):
             raise HTTPException(
                 status_code=400,
@@ -461,13 +470,21 @@ async def update_object(
     # Validate through Pydantic before writing to DB
     try:
         existing = model_class.get(key_attr == key_value)
-        merged = {**{f.name: getattr(existing, f.name) for f in model_class._meta.fields.values()}, **update_data}
+        merged = {
+            **{
+                f.name: getattr(existing, f.name)
+                for f in model_class._meta.fields.values()
+            },
+            **update_data,
+        }
         dummy = model_class(**merged)
         dummy.to_pydantic()
     except ValidationError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except model_class.DoesNotExist:
-        raise HTTPException(status_code=404, detail=f"Object with {key_field}={key_value} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Object with {key_field}={key_value} not found"
+        )
 
     # Update the object
     query = model_class.update(**update_data).where(key_attr == key_value)
@@ -498,7 +515,7 @@ async def delete_object(
         str, Query(title="Field to use as key for deletion", pattern="^[a-zA-Z0-9_-]+$")
     ] = "id",
     key_value: Annotated[
-        str, Query(title="Value of the key field for deletion")
+        str | None, Query(title="Value of the key field for deletion")
     ] = None,
 ) -> ApiResponse:
     """Delete an existing row from the specified table"""

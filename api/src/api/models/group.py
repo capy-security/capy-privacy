@@ -1,15 +1,16 @@
-from pydantic import BaseModel, Field, ConfigDict
-from api.models.category import CategoryDB
-from api.models.client import ClientDB
-from peewee import (
-    Model,
-    AutoField,
-    CharField,
-    ForeignKeyField,
-    CompositeKey,
-)
 import logging
 
+from peewee import (
+    AutoField,
+    CharField,
+    CompositeKey,
+    ForeignKeyField,
+    Model,
+)
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.models.category import CategoryDB
+from api.models.client import ClientDB
 
 LOGGER = logging.getLogger(__name__)
 

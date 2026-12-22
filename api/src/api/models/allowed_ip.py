@@ -4,7 +4,6 @@ import logging
 from peewee import AutoField, CharField, Model
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-
 LOGGER = logging.getLogger(__name__)
 
 # Long enough for IPv6 CIDR (e.g. 2001:db8:85a3::8a2e:370:7334/128).
@@ -71,9 +70,7 @@ class AllowedIP(BaseModel):
         title="Allowed IP address or CIDR network",
         description="Single IPv4/IPv6 address or CIDR (e.g. 37.167.0.0/16).",
     )
-    reason: str = Field(
-        default="", min_length=0, max_length=128, title="Allow reason"
-    )
+    reason: str = Field(default="", min_length=0, max_length=128, title="Allow reason")
 
     @field_validator("ip")
     @classmethod

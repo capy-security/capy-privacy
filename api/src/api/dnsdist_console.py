@@ -84,7 +84,9 @@ class DnsdistConsole:
                 assert self.sock is not None
                 assert self.nonce_w is not None and self.nonce_r is not None
 
-                encrypted = self.box.encrypt(cmd.encode("utf-8"), self.nonce_w).ciphertext
+                encrypted = self.box.encrypt(
+                    cmd.encode("utf-8"), self.nonce_w
+                ).ciphertext
                 self.sock.sendall(struct.pack("!I", len(encrypted)))
                 self.sock.sendall(encrypted)
 

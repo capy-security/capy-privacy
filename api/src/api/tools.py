@@ -1,9 +1,11 @@
-from api.logging import config_logger
-from fastapi import Request, HTTPException
 import asyncio
 import json
 import os
 import re
+
+from fastapi import HTTPException, Request
+
+from api.logging import config_logger
 
 
 def is_list_of(data, type):
@@ -12,10 +14,10 @@ def is_list_of(data, type):
 
 def multiple_replace(dict, text):
     # Create a regular expression  from the dictionary keys
-    regex = re.compile("(%s)" % "|".join(map(re.escape, dict.keys())))
+    regex = re.compile("({})".format("|".join(map(re.escape, dict.keys()))))
     # For each match, look-up corresponding value in dictionary
     return regex.sub(
-        lambda mo: dict[mo.string[mo.start() : mo.end()]],  # noqa: E203
+        lambda mo: dict[mo.string[mo.start() : mo.end()]],
         text,
     )
 
@@ -50,30 +52,35 @@ async def run_shell_live(cmd: str):
     return process.returncode
 
 
+def _open_tail(filename: str):
+    logfile = open(filename)  # noqa: SIM115 — closed by caller via to_thread
+    logfile.seek(0, os.SEEK_END)
+    return logfile
+
+
 async def tail_f(filename: str):
     """generator function that yields new lines in a file"""
-    with open(filename, "r") as logfile:
-        # seek the end of the file
-        logfile.seek(0, os.SEEK_END)
-
-        # start infinite loop
+    logfile = await asyncio.to_thread(_open_tail, filename)
+    try:
         while True:
-            # read last line of file
-            line = logfile.readline()
-            # sleep if file hasn't been updated
+            line = await asyncio.to_thread(logfile.readline)
             if not line:
                 await asyncio.sleep(1)
                 continue
-
             yield line
+    finally:
+        await asyncio.to_thread(logfile.close)
+
+
+def _read_text(filename: str) -> str:
+    with open(filename) as file:
+        return file.read()
 
 
 async def read_file(filename: str):
-    conf = ""
     try:
-        with open(filename, "r") as file:
-            conf = file.read()
-    except EnvironmentError:
+        conf = await asyncio.to_thread(_read_text, filename)
+    except OSError:
         return {"error": "file not found"}
 
     return {"config": conf}
@@ -105,7 +112,6 @@ def read_last_lines(filename: str, num_lines: int, as_json=False):
 
                         last_lines.append(line_json)
                     else:
-
                         last_lines.append(line_text)
 
                     # jump to previous line (offset+2)
@@ -116,7 +122,7 @@ def read_last_lines(filename: str, num_lines: int, as_json=False):
                 f.close()
 
     # file errors
-    except EnvironmentError:
+    except OSError:
         if as_json:
             return [{"error": "file not found"}]
         else:
