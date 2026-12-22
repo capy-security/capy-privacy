@@ -18,10 +18,10 @@ export function parseTableResponse<T = unknown>(
     if (!apiResponse?.success || apiResponse.data === undefined) {
         return { items: [], totalItems: 0 };
     }
-    let extractedTotal = 0;
-    if (apiResponse.message) {
-        const match = apiResponse.message.match(/\d+/);
-        if (match) extractedTotal = parseInt(match[0], 10);
+    // List endpoints put the total in message as a bare integer (including "0").
+    let extractedTotal: number | null = null;
+    if (apiResponse.message != null && /^\d+$/.test(apiResponse.message.trim())) {
+        extractedTotal = parseInt(apiResponse.message.trim(), 10);
     }
     const responseData = apiResponse.data as any;
     let items: T[] = [];
@@ -37,11 +37,14 @@ export function parseTableResponse<T = unknown>(
         if (arrayKey) items = responseData[arrayKey];
     }
     const { itemsPerPage = 12, currentPage = 1 } = options ?? {};
+    // Use ?? so a real total of 0 is kept (|| treated 0 as missing → fake count of 1).
     const totalItems =
-        extractedTotal ||
-        responseData?.total ||
-        responseData?.total_count ||
-        responseData?.count ||
-        (items.length >= itemsPerPage ? (currentPage + 1) * itemsPerPage : currentPage * itemsPerPage);
+        extractedTotal ??
+        responseData?.total ??
+        responseData?.total_count ??
+        responseData?.count ??
+        (items.length >= itemsPerPage
+            ? (currentPage + 1) * itemsPerPage
+            : currentPage * itemsPerPage);
     return { items, totalItems, message: apiResponse.message };
 }
