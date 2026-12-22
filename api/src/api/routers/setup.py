@@ -46,16 +46,23 @@ async def update_category(
             "attempted": 0,
         }
 
+    skipped = max(0, total_attempted - total_inserted)
     if success:
         return {
             "status": "ok",
-            "message": f"Loaded {total_inserted} domains (attempted {total_attempted})",
+            "message": (
+                f"Inserted {total_inserted} new domains "
+                f"({skipped} already present, {total_attempted} from list)"
+            ),
             "inserted": total_inserted,
+            "skipped": skipped,
             "attempted": total_attempted,
         }
     return {
         "status": "error",
         "message": f"Failed to load {category} domains",
         "inserted": total_inserted,
+        "skipped": skipped,
         "attempted": total_attempted,
     }
+

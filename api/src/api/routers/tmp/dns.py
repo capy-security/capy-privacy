@@ -85,15 +85,27 @@ async def update_ads(
     response = ApiResponse(success=False, message="", data={})
 
     success, total_inserted, total_attempted = await load_ads_domains()
+    skipped = max(0, total_attempted - total_inserted)
     if success:
         response.success = True
-        response.message = f"Successfully inserted {total_inserted} domains"
-        response.data = {"inserted": total_inserted, "attempted": total_attempted}
+        response.message = (
+            f"Inserted {total_inserted} new domains "
+            f"({skipped} already present, {total_attempted} from list)"
+        )
+        response.data = {
+            "inserted": total_inserted,
+            "skipped": skipped,
+            "attempted": total_attempted,
+        }
     else:
         response.message = (
             f"Failed to insert domains: {total_inserted}/{total_attempted}"
         )
-        response.data = {"inserted": total_inserted, "attempted": total_attempted}
+        response.data = {
+            "inserted": total_inserted,
+            "skipped": skipped,
+            "attempted": total_attempted,
+        }
 
     return response
 

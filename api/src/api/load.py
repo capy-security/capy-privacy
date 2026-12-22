@@ -134,6 +134,11 @@ def domains_generator(source: BlocklistSource) -> Iterator[dict]:
             }
 
 
+def _sqlite_rows_changed() -> int:
+    """Rows modified by the last SQL statement (SQLite changes())."""
+    return database.execute_sql("SELECT changes()").fetchone()[0]
+
+
 async def insert_domains_chunked(
     domains: Iterable[dict], batch_size: int = 1000
 ) -> tuple[bool, int, int]:
@@ -141,7 +146,12 @@ async def insert_domains_chunked(
     Async bulk insert of domains using chunked batches.
 
     Returns:
-        tuple: (success, total_inserted, total_attempted)
+        tuple: (success, newly_inserted, attempted)
+        - newly_inserted: rows actually written (conflicts ignored via unique name)
+        - attempted: parsed domain rows from the list that we tried to insert
+
+    Note: Peewee's insert_many().execute() returns the last row id on SQLite,
+    not the number of rows inserted — use changes() instead.
     """
     total_inserted = 0
     total_attempted = 0
@@ -150,12 +160,8 @@ async def insert_domains_chunked(
         with database.atomic():
             for batch in chunked(domains, batch_size):
                 total_attempted += len(batch)
-                result = DomainDB.insert_many(batch).on_conflict_ignore().execute()
-                # Peewee/SQLite returns rows affected when available
-                if isinstance(result, int):
-                    total_inserted += result
-                else:
-                    total_inserted += len(batch)
+                DomainDB.insert_many(batch).on_conflict_ignore().execute()
+                total_inserted += _sqlite_rows_changed()
         return True, total_inserted, total_attempted
     except Exception:
         logger.exception("Failed to insert blocklist domains")
