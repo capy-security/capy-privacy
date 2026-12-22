@@ -1,11 +1,10 @@
 import asyncio
 import json
+import logging
 import os
 import re
 
 from fastapi import HTTPException, Request
-
-from api.logging import config_logger
 
 
 def is_list_of(data, type):
@@ -31,7 +30,7 @@ async def run_shell(cmd: str):
 
 
 async def run_shell_live(cmd: str):
-    LOGGER = config_logger(__name__)
+    LOGGER = logging.getLogger(__name__)
     process = await asyncio.create_subprocess_shell(
         cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )

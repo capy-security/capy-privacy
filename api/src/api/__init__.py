@@ -6,14 +6,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.api.auth import router as router_auth
-from api.api.database import router as router_database
-from api.api.metrics import router as router_metrics
-from api.api.setup import router as router_setup
-from api.api.system import router as router_system
 from api.configuration import api_conf
 from api.database import close_database, get_database_fastapi
-from api.logging import setup_logging
+from api.log_setup import setup_logging
+from api.routers.auth import router as router_auth
+from api.routers.database import router as router_database
+from api.routers.metrics import router as router_metrics
+from api.routers.setup import router as router_setup
+from api.routers.system import router as router_system
 
 # setup logging
 setup_logging()
