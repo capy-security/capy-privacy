@@ -9,6 +9,7 @@
 		createUpdateDomainDatabaseDomainPut,
 		createDeleteDomainDatabaseDomainDelete,
 		getListDomainsDatabaseDomainGetQueryKey,
+		listDomainsDatabaseDomainGet,
 	} from '$lib/api/generated/database/database';
 	import { updateCategorySetupUpdateCategoryGet } from '$lib/api/generated/setup/setup';
 	import type { ApiResponse } from '$lib/api/generated/models';
@@ -20,7 +21,7 @@
 		PencilSquare,
 		Trash,
 		ArrowPath,
-		ArrowDownTray
+		Funnel
 	} from 'svelte-heros-v2';
 	import type { Domain, DomainFormData } from '$lib/models/domain';
 	import type { Category } from '$lib/models/category';
@@ -67,6 +68,78 @@
 	);
 	let allCategories = $derived(categoriesQuery.data?.items ?? []);
 	let isLoadingCategories = $derived(categoriesQuery.isPending);
+
+	/** Categories that have a remote blocklist via GET /setup/update/{category} */
+	const UPDATABLE_CATEGORIES = new Set([
+		'ads',
+		'malware',
+		'tracking',
+		'phishing',
+		'adult',
+		'gambling'
+	]);
+
+	let categoryCounts = $state<Record<number, number>>({});
+	let countsLoading = $state(false);
+	let categoriesKey = $derived(
+		allCategories
+			.map((c) => c.id)
+			.filter((id): id is number => id !== undefined)
+			.join(',')
+	);
+
+	async function refreshCategoryCounts() {
+		if (!user.token || allCategories.length === 0) {
+			categoryCounts = {};
+			return;
+		}
+		countsLoading = true;
+		try {
+			const entries = await Promise.all(
+				allCategories.map(async (cat) => {
+					if (cat.id === undefined) return null;
+					const res = await listDomainsDatabaseDomainGet(
+						{
+							page_number: 1,
+							items_per_page: 1,
+							filter_field: 'category_id',
+							filter_value: String(cat.id),
+							filter_operator: 'eq'
+						},
+						{ headers: { Authorization: `Bearer ${user.token}` } }
+					);
+					const parsed = parseTableResponse(
+						{ status: res.status, data: res.data as ApiResponse | undefined },
+						{ itemsPerPage: 1, currentPage: 1 }
+					);
+					return [cat.id, parsed.totalItems] as const;
+				})
+			);
+			const next: Record<number, number> = {};
+			for (const entry of entries) {
+				if (entry) next[entry[0]] = entry[1];
+			}
+			categoryCounts = next;
+		} catch (err) {
+			console.error('Failed to load category domain counts:', err);
+		} finally {
+			countsLoading = false;
+		}
+	}
+
+	$effect(() => {
+		const key = categoriesKey;
+		const token = user.token;
+		if (!key || !token) return;
+		let cancelled = false;
+		(async () => {
+			await refreshCategoryCounts();
+			if (cancelled) return;
+		})();
+		return () => {
+			cancelled = true;
+		};
+	});
 
 	// Domain list params: one filter at a time (name > category > status)
 	function getDomainParams() {
@@ -133,6 +206,7 @@
 			onSuccess: () => {
 				closeModal();
 				queryClient.invalidateQueries({ queryKey: getListDomainsDatabaseDomainGetQueryKey() });
+				refreshCategoryCounts();
 			},
 		},
 	}));
@@ -158,6 +232,7 @@
 			onSuccess: () => {
 				closeEditModal();
 				queryClient.invalidateQueries({ queryKey: getListDomainsDatabaseDomainGetQueryKey() });
+				refreshCategoryCounts();
 			},
 		},
 	}));
@@ -177,6 +252,7 @@
 			onSuccess: () => {
 				closeDeleteModal();
 				queryClient.invalidateQueries({ queryKey: getListDomainsDatabaseDomainGetQueryKey() });
+				refreshCategoryCounts();
 			},
 		},
 	}));
@@ -313,23 +389,42 @@
 		return name.substring(0, maxLength) + '...';
 	}
 
-	// Update Ads state
-	let isUpdatingAds = $state(false);
-	let updateAdsError = $state<string | null>(null);
-	let updateAdsSuccess = $state(false);
+	let updatingCategory = $state<string | null>(null);
+	let updateBlocklistError = $state<string | null>(null);
+	let updateBlocklistSuccess = $state<string | null>(null);
 
-	async function handleUpdateAds() {
+	function canUpdateCategory(category: Category): boolean {
+		return Boolean(category.name && UPDATABLE_CATEGORIES.has(category.name));
+	}
+
+	function filterByCategory(categoryId: number) {
+		if (filterCategory === categoryId) {
+			filterCategory = null;
+		} else {
+			filterCategory = categoryId;
+			searchName = '';
+			filterStatus = null;
+			filterStatusString = 'all';
+		}
+		currentPage = 1;
+	}
+
+	async function handleUpdateCategory(category: Category) {
 		if (!user.token) {
-			updateAdsError = 'Not authenticated';
+			updateBlocklistError = 'Not authenticated';
+			return;
+		}
+		if (!category.name || !canUpdateCategory(category)) {
+			updateBlocklistError = 'This category has no remote blocklist';
 			return;
 		}
 
-		isUpdatingAds = true;
-		updateAdsError = null;
-		updateAdsSuccess = false;
+		updatingCategory = category.name;
+		updateBlocklistError = null;
+		updateBlocklistSuccess = null;
 
 		try {
-			const response = await updateCategorySetupUpdateCategoryGet('ads', {
+			const response = await updateCategorySetupUpdateCategoryGet(category.name, {
 				headers: {
 					Authorization: `Bearer ${user.token}`
 				}
@@ -338,23 +433,29 @@
 			if (response.status === 200 && response.data) {
 				const data = response.data as { status?: string; message?: string };
 				if (data.status === 'ok') {
-					updateAdsSuccess = true;
-					queryClient.invalidateQueries({ queryKey: getListDomainsDatabaseDomainGetQueryKey() });
+					updateBlocklistSuccess =
+						data.message ?? `Updated ${category.name} blocklist successfully`;
+					queryClient.invalidateQueries({
+						queryKey: getListDomainsDatabaseDomainGetQueryKey()
+					});
+					await refreshCategoryCounts();
 					setTimeout(() => {
-						updateAdsSuccess = false;
-					}, 3000);
+						updateBlocklistSuccess = null;
+					}, 4000);
 				} else {
-					updateAdsError = data.message ?? 'Failed to update ads domains';
+					updateBlocklistError =
+						data.message ?? `Failed to update ${category.name} domains`;
 				}
 			} else {
 				const errorResponse = response.data as { message?: string } | undefined;
-				updateAdsError = errorResponse?.message ?? 'Failed to update ads domains';
+				updateBlocklistError =
+					errorResponse?.message ?? `Failed to update ${category.name} domains`;
 			}
 		} catch (err) {
-			console.error('Error updating ads domains:', err);
-			updateAdsError = err instanceof Error ? err.message : 'An error occurred';
+			console.error(`Error updating ${category.name} domains:`, err);
+			updateBlocklistError = err instanceof Error ? err.message : 'An error occurred';
 		} finally {
-			isUpdatingAds = false;
+			updatingCategory = null;
 		}
 	}
 
@@ -496,6 +597,75 @@
 </script>
 
 <div>
+	<!-- Category cards -->
+	{#if isLoadingCategories && allCategories.length === 0}
+		<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+			{#each Array(7) as _}
+				<div class="h-24 animate-pulse rounded-xl border border-white/20 bg-white/5"></div>
+			{/each}
+		</div>
+	{:else if allCategories.length > 0}
+		<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+			{#each allCategories as category}
+				{#if category.id !== undefined}
+					{@const isActive = filterCategory === category.id}
+					{@const count = categoryCounts[category.id]}
+					{@const isUpdating = updatingCategory === category.name}
+					<div
+						class="rounded-xl border p-3 shadow-lg backdrop-blur-sm transition-all {isActive
+							? 'border-violet-400/60 bg-violet-500/20'
+							: 'border-white/20 bg-white/10 hover:bg-white/15'}"
+					>
+						<div class="mb-2 min-w-0">
+							<p
+								class="truncate text-sm font-semibold capitalize text-[color:var(--shell-text)]"
+								title={category.name}
+							>
+								{category.name || `Category #${category.id}`}
+							</p>
+							<p class="mt-1 text-2xl font-bold tabular-nums text-violet-300">
+								{#if countsLoading && count === undefined}
+									<span class="inline-block h-7 w-10 animate-pulse rounded bg-white/10"></span>
+								{:else}
+									{(count ?? 0).toLocaleString()}
+								{/if}
+							</p>
+							<p class="text-xs text-[color:var(--shell-muted)]">domains</p>
+						</div>
+						<div class="flex items-center gap-1">
+							{#if canUpdateCategory(category)}
+								<button
+									type="button"
+									onclick={() => handleUpdateCategory(category)}
+									disabled={isUpdating || updatingCategory !== null}
+									class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)] disabled:cursor-not-allowed disabled:opacity-50"
+									aria-label="Update {category.name} blocklist"
+									title="Update blocklist"
+								>
+									<ArrowPath class="h-4 w-4 {isUpdating ? 'animate-spin' : ''}" />
+								</button>
+							{/if}
+							<button
+								type="button"
+								onclick={() => filterByCategory(category.id!)}
+								class="rounded-md p-1.5 transition-colors {isActive
+									? 'bg-violet-500/30 text-violet-200'
+									: 'text-[color:var(--shell-muted)] hover:bg-white/20 hover:text-[color:var(--shell-text)]'}"
+								aria-label={isActive
+									? `Clear ${category.name} filter`
+									: `Filter by ${category.name}`}
+								aria-pressed={isActive}
+								title={isActive ? 'Clear filter' : 'Filter domains'}
+							>
+								<Funnel class="h-4 w-4" />
+							</button>
+						</div>
+					</div>
+				{/if}
+			{/each}
+		</div>
+	{/if}
+
 	<!-- Header with Filter Bar and Create Button -->
 	<div class="mb-6 flex flex-col gap-4 md:flex-row md:items-center">
 		<!-- Create Domain Button -->
@@ -505,22 +675,6 @@
 		>
 			<Plus class="h-5 w-5" />
 			<span class="hidden md:inline">Create Domain</span>
-		</button>
-
-		<!-- Update Ads Button -->
-		<button
-			type="button"
-			onclick={handleUpdateAds}
-			disabled={isUpdatingAds}
-			class="flex items-center justify-center p-2 md:px-4 md:py-2 md:gap-2 rounded-md border border-white/30 bg-white/10 font-medium text-white shadow transition-all hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
-		>
-			{#if isUpdatingAds}
-				<ArrowPath class="h-5 w-5 animate-spin" />
-				<span class="hidden md:inline">Updating…</span>
-			{:else}
-				<ArrowPath class="h-5 w-5" />
-				<span class="hidden md:inline">Update Ads</span>
-			{/if}
 		</button>
 
 		<!-- Separator -->
@@ -582,15 +736,15 @@
 		</div>
 	{/if}
 
-	{#if updateAdsError}
+	{#if updateBlocklistError}
 		<div class="mb-6 rounded-lg border border-red-500/30 bg-red-500/20 p-4 backdrop-blur-sm">
-			<p class="text-red-200">{updateAdsError}</p>
+			<p class="text-red-200">{updateBlocklistError}</p>
 		</div>
 	{/if}
 
-	{#if updateAdsSuccess}
+	{#if updateBlocklistSuccess}
 		<div class="mb-6 rounded-lg border border-green-500/30 bg-green-500/20 p-4 backdrop-blur-sm">
-			<p class="text-green-200">Ads domains updated successfully!</p>
+			<p class="text-green-200">{updateBlocklistSuccess}</p>
 		</div>
 	{/if}
 
