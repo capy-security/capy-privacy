@@ -11,8 +11,10 @@ FROM node:26-alpine3.24 AS builder
 
 WORKDIR /app
 
-RUN corepack enable \
-    && corepack prepare pnpm@12.23.0 --activate
+# node:alpine no longer ships corepack on PATH; install it then activate pnpm
+RUN npm install -g corepack \
+    && corepack enable \
+    && corepack prepare pnpm@12.30.1 --activate
 
 # Manifests only — keep this layer cached unless deps change
 COPY admin/package.json admin/pnpm-lock.yaml admin/pnpm-workspace.yaml admin/.npmrc ./
