@@ -2,6 +2,7 @@
 # Multi-stage: build admin frontend, then serve with Caddy
 # Build context must be repo root so both admin/ and front/ are available.
 # sudo docker compose build capy-front  (from repo root)
+# Requires BuildKit (default on modern Docker) for the pnpm store cache mount.
 
 # -----------------------------------------------------------------------------
 # Stage 1: build admin SvelteKit app
@@ -10,14 +11,18 @@ FROM node:26-alpine3.24 AS builder
 
 WORKDIR /app
 
-# Copy admin app (package.json, lockfile, config, source)
-COPY admin/package.json admin/pnpm-lock.yaml admin/pnpm-workspace.yaml ./
-COPY admin/ ./
+RUN corepack enable \
+    && corepack prepare pnpm@12.23.0 --activate
 
-RUN npm install -g corepack \
-    && corepack enable \
-    && corepack prepare pnpm@12.14.0 --activate \
+# Manifests only — keep this layer cached unless deps change
+COPY admin/package.json admin/pnpm-lock.yaml admin/pnpm-workspace.yaml admin/.npmrc ./
+
+RUN --mount=type=cache,id=capy-pnpm-store,target=/pnpm/store \
+    pnpm config set store-dir /pnpm/store \
     && pnpm install --frozen-lockfile
+
+# App source (any change here skips reinstall when lockfile is unchanged)
+COPY admin/ ./
 
 # Build-time API URL (Vite embeds this)
 ARG VITE_API_URL=http://api.localhost/
