@@ -1,10 +1,10 @@
-from api.database import populate_database
-from api.load import load_ads_domains
-from fastapi import APIRouter
-from fastapi import Path
-from typing import Annotated
 import logging
+from typing import Annotated
 
+from fastapi import APIRouter, Path
+
+from api.database import populate_database
+from api.load import load_category_domains, supported_blocklist_categories
 
 logger = logging.getLogger(__name__)
 
@@ -32,23 +32,30 @@ async def update_category(
     """
     Update blocklist domains for a category.
     """
-    match category:
-        case "ads":
-            success, total_inserted, total_attempted = await load_ads_domains()
-            if success:
-                return {
-                    "status": "ok",
-                    "message": f"Loaded {total_inserted} domains (attempted {total_attempted})",
-                    "inserted": total_inserted,
-                    "attempted": total_attempted,
-                }
-            return {
-                "status": "error",
-                "message": "Failed to load ads domains",
-                "inserted": total_inserted,
-                "attempted": total_attempted,
-            }
-        case "adult" | "malware" | "gaming":
-            return {"status": "not_implemented", "message": "Not implemented yet"}
-        case _:
-            return {"status": "error", "message": "category not found"}
+    if category not in supported_blocklist_categories():
+        return {"status": "error", "message": "category not found"}
+
+    try:
+        success, total_inserted, total_attempted = await load_category_domains(category)
+    except Exception:
+        logger.exception(f"Failed to load blocklist category={category}")
+        return {
+            "status": "error",
+            "message": f"Failed to load {category} domains",
+            "inserted": 0,
+            "attempted": 0,
+        }
+
+    if success:
+        return {
+            "status": "ok",
+            "message": f"Loaded {total_inserted} domains (attempted {total_attempted})",
+            "inserted": total_inserted,
+            "attempted": total_attempted,
+        }
+    return {
+        "status": "error",
+        "message": f"Failed to load {category} domains",
+        "inserted": total_inserted,
+        "attempted": total_attempted,
+    }

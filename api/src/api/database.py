@@ -1,21 +1,22 @@
+import logging
+import os
+from enum import Enum
+
+from peewee import OperationalError, SqliteDatabase
+
+from api.configuration import BD_PATH_DEV, BD_PATH_PROD, api_conf
 from api.models.allowed_ip import AllowedIPDB
 from api.models.category import CategoryDB
 from api.models.client import ClientDB
 from api.models.domain import DomainDB
 from api.models.group import (
-    GroupDB,
-    AssociationClients,
     AssociationCategories,
+    AssociationClients,
+    GroupDB,
 )
 from api.models.metric import MetricDB
 from api.models.statistic import StatisticDB
 from api.models.user import UserDB
-from api.configuration import api_conf, BD_PATH_DEV, BD_PATH_PROD
-from enum import Enum
-from peewee import SqliteDatabase, OperationalError
-import logging
-import os
-
 
 logger = logging.getLogger(__name__)
 
@@ -94,20 +95,23 @@ def _seed_bootstrap_allowed_ip():
         AllowedIPDB.create(ip=ip_address, reason="Bootstrap allowlist entry")
         logger.info(f"Seeded empty allowlist with IP_ADDRESS={ip_address}")
         try_sync_acl_from_database()
-    except Exception as e:
+    except (OperationalError, OSError, RuntimeError, ValueError) as e:
         logger.warning(f"Could not seed bootstrap allowed IP: {e}")
 
 
 def _ensure_metric_applied_policy_column():
     """Add applied_policy to existing metric tables (create_tables safe=True won't alter)."""
     try:
-        cols = [row[1] for row in database.execute_sql("PRAGMA table_info(metric)").fetchall()]
+        cols = [
+            row[1]
+            for row in database.execute_sql("PRAGMA table_info(metric)").fetchall()
+        ]
         if "applied_policy" not in cols:
             database.execute_sql(
                 "ALTER TABLE metric ADD COLUMN applied_policy VARCHAR(128)"
             )
             logger.info("Added applied_policy column to metric table")
-    except Exception as e:
+    except OperationalError as e:
         logger.warning(f"Could not ensure metric.applied_policy column: {e}")
 
 
@@ -210,6 +214,9 @@ def populate_database():
             ("ads", "Advertisement domains"),
             ("adult", "Adult content"),
             ("malware", "Malware domains"),
+            ("tracking", "Tracking and telemetry domains"),
+            ("phishing", "Phishing domains"),
+            ("gambling", "Gambling domains"),
             ("gaming", "Video games domains"),
         ]
         categories = []

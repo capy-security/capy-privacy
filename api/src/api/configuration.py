@@ -1,6 +1,4 @@
-# -*- encoding: utf-8 -*-
 import os
-
 
 # Grabs the folder where the script runs.
 BASEDIR = os.path.abspath(os.path.dirname(__file__))
@@ -24,6 +22,32 @@ class BaseConfig:
 
     api_name: str = "Capy Privacy API"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # Blocklist sources (override via BLOCKLIST_*_URL env vars)
+    blocklist_ads_url = os.environ.get(
+        "BLOCKLIST_ADS_URL",
+        "https://v.firebog.net/hosts/AdguardDNS.txt",
+    )
+    blocklist_malware_url = os.environ.get(
+        "BLOCKLIST_MALWARE_URL",
+        "https://v.firebog.net/hosts/Prigent-Malware.txt",
+    )
+    blocklist_tracking_url = os.environ.get(
+        "BLOCKLIST_TRACKING_URL",
+        "https://v.firebog.net/hosts/Easyprivacy.txt",
+    )
+    blocklist_phishing_url = os.environ.get(
+        "BLOCKLIST_PHISHING_URL",
+        "https://v.firebog.net/hosts/RPiList-Phishing.txt",
+    )
+    blocklist_adult_url = os.environ.get(
+        "BLOCKLIST_ADULT_URL",
+        "https://raw.githubusercontent.com/blocklistproject/Lists/master/porn.txt",
+    )
+    blocklist_gambling_url = os.environ.get(
+        "BLOCKLIST_GAMBLING_URL",
+        "https://raw.githubusercontent.com/blocklistproject/Lists/master/gambling.txt",
+    )
 
 
 class ProductionConfig(BaseConfig):
@@ -57,5 +81,4 @@ def get_config():
     return config
 
 
-global api_conf
 api_conf = get_config()
