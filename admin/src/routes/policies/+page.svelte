@@ -54,6 +54,10 @@
 
 	const validClient = (c: Client) => !!(c.ip && typeof c.ip === 'string' && c.ip.trim().length > 0);
 
+	function clientLabel(c: Client): string {
+		return c.name?.trim() || c.ip;
+	}
+
 	const groupsQuery = createListGroupsDatabaseGroupGet<{ items: Group[]; totalItems: number }>(
 		() => ({ page_number: 1, items_per_page: 1000 }),
 		() => ({
@@ -124,9 +128,12 @@
 	let groupsFromQuery = $derived(groupsQuery.data?.items ?? []);
 	let categoriesFromQuery = $derived(categoriesQuery.data?.items ?? []);
 	let clientsFromQuery = $derived(clientsQuery.data?.items ?? []);
+	/** Wait for all three lists so membership IDs are not shown before their rows exist. */
 	let isLoading = $derived(
 		groupsQuery.isPending || categoriesQuery.isPending || clientsQuery.isPending
 	);
+	let clientsReady = $derived(!clientsQuery.isPending && clientsQuery.isFetched);
+	let categoriesReady = $derived(!categoriesQuery.isPending && categoriesQuery.isFetched);
 	let error = $derived(
 		(groupsQuery.error as Error | undefined)?.message ??
 			(categoriesQuery.error as Error | undefined)?.message ??
@@ -135,7 +142,6 @@
 	);
 
 	let selectedGroupId = $state<number | null>(null);
-	let libraryOpen = $state(false);
 	let actionError = $state<string | null>(null);
 	let renaming = $state(false);
 	let renameValue = $state('');
@@ -160,7 +166,7 @@
 	let creatingPolicy = $state(false);
 
 	let groups = $derived.by(() => {
-		const items = groupsFromQuery.map((g) => {
+		let items = groupsFromQuery.map((g) => {
 			const gid = asId(g.id);
 			if (
 				membershipOverlay &&
@@ -175,6 +181,21 @@
 			}
 			return g;
 		});
+		// Devices are exclusive: after a move, hide them from other policies immediately.
+		if (membershipOverlay) {
+			const claimed = new Set(membershipOverlay.clients_ids);
+			const ownerId = membershipOverlay.groupId;
+			items = items.map((g) => {
+				const gid = asId(g.id);
+				if (gid == null || gid === ownerId) return g;
+				return {
+					...g,
+					clients_ids: (g.clients_ids ?? [])
+						.map(asId)
+						.filter((n): n is number => n != null && !claimed.has(n))
+				};
+			});
+		}
 		return items;
 	});
 
@@ -267,8 +288,12 @@
 		});
 	});
 
-	/** IDs on the policy that are not yet present in the clients query result. */
+	/**
+	 * IDs on the policy missing from the clients list (true orphans only).
+	 * Empty while clients are still loading so we never flash "Device #N…".
+	 */
 	let missingClientIds = $derived.by(() => {
+		if (!clientsReady) return [];
 		const present = new Set(
 			selectedClients.map((c) => asId(c.id)).filter((n): n is number => n != null)
 		);
@@ -285,59 +310,89 @@
 		});
 	});
 
-	let assignedClientIds = $derived.by(() => {
-		const ids = new Set<number>();
+	/** Each device belongs to at most one policy. */
+	let clientOwnerById = $derived.by(() => {
+		const owners = new Map<number, { groupId: number; groupName: string }>();
 		for (const g of groups) {
+			const groupId = asId(g.id);
+			if (groupId == null) continue;
+			const groupName = g.name?.trim() || `Policy #${groupId}`;
 			for (const id of g.clients_ids ?? []) {
 				const n = asId(id);
-				if (n != null) ids.add(n);
+				if (n != null && !owners.has(n)) {
+					owners.set(n, { groupId, groupName });
+				}
 			}
 		}
-		return ids;
+		return owners;
 	});
 
-	let assignedCategoryIds = $derived.by(() => {
-		const ids = new Set<number>();
+	/** Categories may be shared; map id → other policy names (excluding selected). */
+	let categorySharedOnById = $derived.by(() => {
+		const selectedId = asId(selectedGroupId);
+		const names = new Map<number, string[]>();
 		for (const g of groups) {
+			const groupId = asId(g.id);
+			if (groupId == null || groupId === selectedId) continue;
+			const groupName = g.name?.trim() || `Policy #${groupId}`;
 			for (const id of g.categories_ids ?? []) {
 				const n = asId(id);
-				if (n != null) ids.add(n);
+				if (n == null) continue;
+				const list = names.get(n) ?? [];
+				list.push(groupName);
+				names.set(n, list);
 			}
 		}
-		return ids;
+		return names;
 	});
 
 	let libraryClients = $derived(
 		allClients.filter((c) => {
 			const id = asId(c.id);
-			return id != null && !assignedClientIds.has(id);
+			return id != null && !clientOwnerById.has(id);
 		})
 	);
-	let libraryCategories = $derived(
-		allCategories.filter((c) => {
-			const id = asId(c.id);
-			return id != null && !assignedCategoryIds.has(id);
-		})
+
+	/** Category IDs currently on the selected policy. */
+	let selectedCategoryIds = $derived(
+		new Set(
+			(selectedGroup?.categories_ids ?? []).map(asId).filter((n): n is number => n != null)
+		)
 	);
 
 	let pickableClients = $derived.by(() => {
 		const inGroup = new Set(
 			(selectedGroup?.clients_ids ?? []).map(asId).filter((n): n is number => n != null)
 		);
-		return allClients.filter((c) => {
-			const id = asId(c.id);
-			return id != null && !inGroup.has(id);
-		});
+		return allClients
+			.filter((c) => {
+				const id = asId(c.id);
+				return id != null && !inGroup.has(id);
+			})
+			.map((c) => {
+				const id = asId(c.id) as number;
+				return { client: c, owner: clientOwnerById.get(id) ?? null };
+			})
+			.sort((a, b) => {
+				// Unassigned first, then by label
+				if (!!a.owner !== !!b.owner) return a.owner ? 1 : -1;
+				return clientLabel(a.client).localeCompare(clientLabel(b.client));
+			});
 	});
 
 	let pickableCategories = $derived.by(() => {
 		const inGroup = new Set(
 			(selectedGroup?.categories_ids ?? []).map(asId).filter((n): n is number => n != null)
 		);
-		return allCategories.filter((c) => {
-			const id = asId(c.id);
-			return id != null && !inGroup.has(id);
-		});
+		return allCategories
+			.filter((c) => {
+				const id = asId(c.id);
+				return id != null && !inGroup.has(id);
+			})
+			.map((c) => {
+				const id = asId(c.id) as number;
+				return { category: c, alsoOn: categorySharedOnById.get(id) ?? [] };
+			});
 	});
 
 	async function invalidateAll() {
@@ -599,9 +654,6 @@
 		}
 	}
 
-	function clientLabel(c: Client): string {
-		return c.name?.trim() || c.ip;
-	}
 </script>
 
 <div class="space-y-4">
@@ -609,7 +661,7 @@
 		<div>
 			<h1 class="text-2xl font-bold text-[color:var(--shell-text)] md:text-3xl">Policies</h1>
 			<p class="mt-1 text-sm text-[color:var(--shell-muted)]">
-				Assign devices and block lists to household groups.
+				Each device belongs to one policy. Block lists can be shared across policies.
 			</p>
 		</div>
 		{#if !creatingPolicy}
@@ -665,10 +717,12 @@
 		</div>
 	{/if}
 
-	{#if isLoading && groups.length === 0}
-		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_1fr]">
-			<div class="h-64 animate-pulse rounded-xl border border-white/20 bg-white/5"></div>
-			<div class="h-64 animate-pulse rounded-xl border border-white/20 bg-white/5"></div>
+	{#if isLoading}
+		<div
+			class="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_1fr] lg:h-[calc(100dvh-var(--shell-top)-10rem)]"
+		>
+			<div class="h-full min-h-64 animate-pulse rounded-xl border border-white/20 bg-white/5"></div>
+			<div class="h-full min-h-64 animate-pulse rounded-xl border border-white/20 bg-white/5"></div>
 		</div>
 	{:else if groups.length === 0}
 		<div
@@ -677,42 +731,149 @@
 			<p class="text-sm">No policies yet. Create one to start assigning devices and block lists.</p>
 		</div>
 	{:else}
-		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_1fr]">
-			<!-- Policy list -->
+		<div
+			class="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_1fr] lg:h-[calc(100dvh-var(--shell-top)-10rem)] lg:items-stretch"
+		>
+			<!-- Policies + unassigned devices + block lists -->
 			<aside
-				class="rounded-xl border border-white/20 bg-white/10 p-2 backdrop-blur-sm lg:min-h-[28rem]"
+				class="flex min-h-0 flex-col rounded-xl border border-white/20 bg-white/10 p-2 backdrop-blur-sm lg:h-full"
 			>
-				<p
-					class="px-3 py-2 text-[10px] tracking-[0.18em] text-[color:var(--shell-muted)] uppercase"
-				>
-					Policies
-				</p>
-				<ul class="flex flex-col gap-1">
-					{#each groups as group (group.id)}
-						<button
-							type="button"
-							class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition-colors {selectedGroupId ===
-							group.id
-								? 'bg-violet-500/20 font-semibold text-violet-300'
-								: 'text-[color:var(--shell-muted)] hover:bg-white/10 hover:text-[color:var(--shell-text)]'}"
-							onclick={() => {
-								selectedGroupId = group.id ?? null;
-								renaming = false;
-								panelMode = null;
-							}}
-						>
-							<span class="truncate">{group.name || `Policy #${group.id}`}</span>
-							<span class="ml-2 shrink-0 text-[10px] opacity-70">
-								{(group.clients_ids ?? []).length}/{(group.categories_ids ?? []).length}
-							</span>
-						</button>
-					{/each}
-				</ul>
+				<div class="flex max-h-[30%] min-h-0 shrink-0 flex-col">
+					<p
+						class="shrink-0 px-3 py-2 text-[10px] tracking-[0.18em] text-[color:var(--shell-muted)] uppercase"
+					>
+						Policies
+					</p>
+					<ul class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+						{#each groups as group (group.id)}
+							<button
+								type="button"
+								class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition-colors {selectedGroupId ===
+								group.id
+									? 'bg-violet-500/20 font-semibold text-violet-300'
+									: 'text-[color:var(--shell-muted)] hover:bg-white/10 hover:text-[color:var(--shell-text)]'}"
+								onclick={() => {
+									selectedGroupId = group.id ?? null;
+									renaming = false;
+									panelMode = null;
+								}}
+							>
+								<span class="truncate">{group.name || `Policy #${group.id}`}</span>
+								<span class="ml-2 shrink-0 text-[10px] opacity-70">
+									{(group.clients_ids ?? []).length}/{(group.categories_ids ?? []).length}
+								</span>
+							</button>
+						{/each}
+					</ul>
+				</div>
+
+				<div class="mt-2 flex min-h-0 flex-1 flex-col border-t border-white/10 pt-2">
+					<p
+						class="shrink-0 px-3 py-2 text-[10px] tracking-[0.18em] text-[color:var(--shell-muted)] uppercase"
+					>
+						Unassigned devices ({libraryClients.length})
+					</p>
+					{#if libraryClients.length === 0}
+						<p class="shrink-0 px-3 pb-2 text-xs text-[color:var(--shell-muted)]">
+							None unassigned
+						</p>
+					{:else}
+						<ul class="mb-1 flex max-h-[40%] min-h-0 flex-col gap-1 overflow-y-auto">
+							{#each libraryClients as client (client.id)}
+								<li
+									class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm hover:bg-white/5"
+								>
+									<div class="min-w-0">
+										<p class="truncate text-[color:var(--shell-text)]">{clientLabel(client)}</p>
+										{#if client.name && client.ip}
+											<p class="truncate text-[10px] text-[color:var(--shell-muted)] tabular-nums">
+												{client.ip}
+											</p>
+										{/if}
+									</div>
+									<button
+										type="button"
+										class="shrink-0 text-xs font-medium text-violet-400 hover:text-violet-300 disabled:cursor-not-allowed disabled:opacity-40"
+										disabled={!selectedGroup}
+										onclick={() => {
+											const id = asId(client.id);
+											if (id != null) void attachClient(id);
+										}}
+									>
+										Add
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+
+					<p
+						class="mt-1 shrink-0 border-t border-white/10 px-3 py-2 text-[10px] tracking-[0.18em] text-[color:var(--shell-muted)] uppercase"
+					>
+						Block lists ({categoriesReady ? allCategories.length : '…'})
+					</p>
+					{#if !categoriesReady}
+						<p class="px-3 text-xs text-[color:var(--shell-muted)]">Loading block lists…</p>
+					{:else if allCategories.length === 0}
+						<p class="px-3 text-xs text-[color:var(--shell-muted)]">No block lists yet.</p>
+					{:else}
+						<ul class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+							{#each allCategories as category (category.id)}
+								{@const catId = asId(category.id)}
+								{@const onPolicy = catId != null && selectedCategoryIds.has(catId)}
+								{@const alsoOn = categorySharedOnById.get(catId ?? -1) ?? []}
+								<li
+									class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm hover:bg-white/5"
+								>
+									<div class="min-w-0">
+										<p
+											class="truncate capitalize {onPolicy
+												? 'font-medium text-violet-300'
+												: 'text-[color:var(--shell-text)]'}"
+										>
+											{category.name || `#${category.id}`}
+										</p>
+										{#if alsoOn.length > 0}
+											<p class="truncate text-[10px] text-[color:var(--shell-muted)]">
+												Also on {alsoOn.join(', ')}
+											</p>
+										{/if}
+									</div>
+									{#if onPolicy}
+										<button
+											type="button"
+											class="shrink-0 rounded-md p-1 text-[color:var(--shell-muted)] hover:bg-red-500/20 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
+											disabled={!selectedGroup || catId == null}
+											onclick={() => {
+												if (catId != null) void detachCategory(catId);
+											}}
+											aria-label="Remove from policy"
+											title="On this policy — click to remove"
+										>
+											<XMark class="h-4 w-4" />
+										</button>
+									{:else}
+										<button
+											type="button"
+											class="shrink-0 text-xs font-medium text-violet-400 hover:text-violet-300 disabled:cursor-not-allowed disabled:opacity-40"
+											disabled={!selectedGroup || catId == null}
+											onclick={() => {
+												if (catId != null) void attachCategory(catId);
+											}}
+										>
+											Add
+										</button>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
 			</aside>
 
 			<!-- Selected policy -->
 			{#if selectedGroup}
-				<section class="space-y-4">
+				<section class="min-h-0 space-y-4 overflow-y-auto lg:h-full">
 					<div
 						class="flex flex-col gap-3 rounded-xl border border-white/20 border-l-4 border-l-violet-500 bg-white/10 p-5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between"
 					>
@@ -780,7 +941,9 @@
 									</button>
 								</div>
 							</div>
-							{#if selectedClientIds.length === 0}
+							{#if !clientsReady}
+								<p class="text-sm text-[color:var(--shell-muted)]">Loading devices…</p>
+							{:else if selectedClientIds.length === 0}
 								<p class="text-sm text-[color:var(--shell-muted)]">No devices in this policy.</p>
 							{:else}
 								<ul class="flex flex-col gap-2">
@@ -852,7 +1015,9 @@
 									</button>
 								</div>
 							</div>
-							{#if selectedCategories.length === 0}
+							{#if !categoriesReady}
+								<p class="text-sm text-[color:var(--shell-muted)]">Loading block lists…</p>
+							{:else if selectedCategories.length === 0}
 								<p class="text-sm text-[color:var(--shell-muted)]">No block lists in this policy.</p>
 							{:else}
 								<div class="flex flex-wrap gap-2">
@@ -877,82 +1042,6 @@
 								</div>
 							{/if}
 						</div>
-					</div>
-
-					<!-- Library -->
-					<div class="rounded-xl border border-white/20 bg-white/5 backdrop-blur-sm">
-						<button
-							type="button"
-							class="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-[color:var(--shell-muted)] hover:text-[color:var(--shell-text)]"
-							onclick={() => (libraryOpen = !libraryOpen)}
-						>
-							<span
-								>Library — unused devices ({libraryClients.length}) & block lists ({libraryCategories.length})</span
-							>
-							<span class="text-xs">{libraryOpen ? 'Hide' : 'Show'}</span>
-						</button>
-						{#if libraryOpen}
-							<div class="grid grid-cols-1 gap-4 border-t border-white/10 p-4 md:grid-cols-2">
-								<div>
-									<p class="mb-2 text-xs tracking-wide text-[color:var(--shell-muted)] uppercase">
-										Devices
-									</p>
-									{#if libraryClients.length === 0}
-										<p class="text-sm text-[color:var(--shell-muted)]">All devices are assigned.</p>
-									{:else}
-										<ul class="flex flex-col gap-1">
-											{#each libraryClients as client (client.id)}
-												<li class="flex items-center justify-between gap-2 text-sm">
-													<span class="truncate text-[color:var(--shell-text)]"
-														>{clientLabel(client)}</span
-													>
-													<button
-														type="button"
-														class="text-xs font-medium text-violet-400 hover:text-violet-300"
-														onclick={() => {
-															const id = asId(client.id);
-															if (id != null) void attachClient(id);
-														}}
-													>
-														Add to policy
-													</button>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								</div>
-								<div>
-									<p class="mb-2 text-xs tracking-wide text-[color:var(--shell-muted)] uppercase">
-										Block lists
-									</p>
-									{#if libraryCategories.length === 0}
-										<p class="text-sm text-[color:var(--shell-muted)]">
-											All block lists are assigned.
-										</p>
-									{:else}
-										<ul class="flex flex-col gap-1">
-											{#each libraryCategories as category (category.id)}
-												<li class="flex items-center justify-between gap-2 text-sm">
-													<span class="truncate text-[color:var(--shell-text)]"
-														>{category.name || `#${category.id}`}</span
-													>
-													<button
-														type="button"
-														class="text-xs font-medium text-violet-400 hover:text-violet-300"
-														onclick={() => {
-															const id = asId(category.id);
-															if (id != null) void attachCategory(id);
-														}}
-													>
-														Add to policy
-													</button>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								</div>
-							</div>
-						{/if}
 					</div>
 				</section>
 			{/if}
@@ -996,18 +1085,35 @@
 				{#if pickableClients.length === 0}
 					<p class="text-sm text-[color:var(--shell-muted)]">No other devices available.</p>
 				{:else}
+					<p class="mb-3 text-xs text-[color:var(--shell-muted)]">
+						A device can only belong to one policy. Choosing one already assigned moves it here.
+					</p>
 					<ul class="max-h-72 space-y-1 overflow-y-auto">
-						{#each pickableClients as client (client.id)}
+						{#each pickableClients as row (row.client.id)}
 							<button
 								type="button"
-								class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10"
+								class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10"
 								onclick={() => {
-									const id = asId(client.id);
+									const id = asId(row.client.id);
 									if (id != null) void attachClient(id);
 								}}
 							>
-								<span class="truncate text-[color:var(--shell-text)]">{clientLabel(client)}</span>
-								<span class="text-xs text-[color:var(--shell-muted)] tabular-nums">{client.ip}</span>
+								<div class="min-w-0">
+									<p class="truncate text-[color:var(--shell-text)]">{clientLabel(row.client)}</p>
+									<p class="truncate text-xs text-[color:var(--shell-muted)] tabular-nums">
+										{row.client.ip}
+										{#if row.owner}
+											· on {row.owner.groupName}
+										{/if}
+									</p>
+								</div>
+								<span
+									class="shrink-0 text-xs font-medium {row.owner
+										? 'text-amber-300'
+										: 'text-violet-400'}"
+								>
+									{row.owner ? 'Move' : 'Add'}
+								</span>
 							</button>
 						{/each}
 					</ul>
@@ -1049,17 +1155,30 @@
 				{#if pickableCategories.length === 0}
 					<p class="text-sm text-[color:var(--shell-muted)]">No other block lists available.</p>
 				{:else}
+					<p class="mb-3 text-xs text-[color:var(--shell-muted)]">
+						Block lists can be shared — adding one here does not remove it from other policies.
+					</p>
 					<ul class="max-h-72 space-y-1 overflow-y-auto">
-						{#each pickableCategories as category (category.id)}
+						{#each pickableCategories as row (row.category.id)}
 							<button
 								type="button"
-								class="flex w-full rounded-lg px-3 py-2 text-left text-sm text-[color:var(--shell-text)] hover:bg-white/10"
+								class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10"
 								onclick={() => {
-									const id = asId(category.id);
+									const id = asId(row.category.id);
 									if (id != null) void attachCategory(id);
 								}}
 							>
-								{category.name || `Category #${category.id}`}
+								<div class="min-w-0">
+									<p class="truncate text-[color:var(--shell-text)]">
+										{row.category.name || `Category #${row.category.id}`}
+									</p>
+									{#if row.alsoOn.length > 0}
+										<p class="truncate text-xs text-[color:var(--shell-muted)]">
+											Also on {row.alsoOn.join(', ')}
+										</p>
+									{/if}
+								</div>
+								<span class="shrink-0 text-xs font-medium text-violet-400">Add</span>
 							</button>
 						{/each}
 					</ul>
