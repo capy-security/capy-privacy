@@ -273,7 +273,7 @@ export const prefetchDomainsStatisticsMetricsDomainsStatisticsGetQuery = async <
 
   const queryOptions = getDomainsStatisticsMetricsDomainsStatisticsGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -322,10 +322,12 @@ export const getClientIpsMetricsClientIpsGetUrl = (params?: ClientIpsMetricsClie
 }
 
 /**
- * List distinct client IPs seen in DNS metrics.
+ * List distinct client IPs seen in DNS metrics that are on the allowlist.
  *
- * Aggregates query counts and first/last seen timestamps, and marks each IP
- * as registered (client table) or allowed (allowed_ip allowlist, including CIDR).
+ * Non-allowlisted clients are dropped at dnsdist and no longer appear in new
+ * metrics; any historical denied rows are omitted here. Aggregates query
+ * counts and first/last seen, and marks registration (client table) plus
+ * which allowlist entry (host/CIDR) matched.
  * @summary Client Ips
  */
 export const clientIpsMetricsClientIpsGet = async (params?: ClientIpsMetricsClientIpsGetParams, options?: Parameters<typeof fetchApi>[1]): Promise<clientIpsMetricsClientIpsGetResponse> => {
@@ -398,7 +400,7 @@ export const prefetchClientIpsMetricsClientIpsGetQuery = async <TData = Awaited<
 
   const queryOptions = getClientIpsMetricsClientIpsGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }

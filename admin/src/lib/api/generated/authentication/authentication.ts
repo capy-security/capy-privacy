@@ -138,7 +138,7 @@ export const prefetchFirstRunAuthFirstRunGetQuery = async <TData = Awaited<Retur
 
   const queryOptions = getFirstRunAuthFirstRunGetQueryOptions(options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }

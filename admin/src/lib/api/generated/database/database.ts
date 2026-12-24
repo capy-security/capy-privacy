@@ -24,9 +24,12 @@ import type {
 import type {
   AllowedIP,
   ApiResponse,
+  BlocklistSource,
+  BlocklistSourceValidateRequest,
   Category,
   Client,
   DeleteAllowedIpDatabaseAllowedIpDeleteParams,
+  DeleteBlocklistSourceDatabaseBlocklistSourceDeleteParams,
   DeleteCategoryDatabaseCategoryDeleteParams,
   DeleteClientDatabaseClientDeleteParams,
   DeleteDomainDatabaseDomainDeleteParams,
@@ -170,7 +173,7 @@ export const prefetchListClientsDatabaseClientGetQuery = async <TData = Awaited<
 
   const queryOptions = getListClientsDatabaseClientGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -621,7 +624,7 @@ export const prefetchListAllowedIpsDatabaseAllowedIpGetQuery = async <TData = Aw
 
   const queryOptions = getListAllowedIpsDatabaseAllowedIpGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -960,7 +963,7 @@ export const prefetchListCategoriesDatabaseCategoryGetQuery = async <TData = Awa
 
   const queryOptions = getListCategoriesDatabaseCategoryGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -1298,6 +1301,548 @@ export const createDeleteCategoryDatabaseCategoryDelete = <TError = void | HTTPV
       > => {
       return createMutation(() => ({ ...getDeleteCategoryDatabaseCategoryDeleteMutationOptions(options?.()) }), queryClient);
     }
+    export type listBlocklistSourcesDatabaseBlocklistSourceGetResponse200 = {
+  data: ApiResponse
+  status: 200
+}
+
+export type listBlocklistSourcesDatabaseBlocklistSourceGetResponse404 = {
+  data: void
+  status: 404
+}
+
+export type listBlocklistSourcesDatabaseBlocklistSourceGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type listBlocklistSourcesDatabaseBlocklistSourceGetResponseSuccess = (listBlocklistSourcesDatabaseBlocklistSourceGetResponse200) & {
+  headers: Headers;
+};
+export type listBlocklistSourcesDatabaseBlocklistSourceGetResponseError = (listBlocklistSourcesDatabaseBlocklistSourceGetResponse404 | listBlocklistSourcesDatabaseBlocklistSourceGetResponse422) & {
+  headers: Headers;
+};
+
+export type listBlocklistSourcesDatabaseBlocklistSourceGetResponse = (listBlocklistSourcesDatabaseBlocklistSourceGetResponseSuccess | listBlocklistSourcesDatabaseBlocklistSourceGetResponseError)
+
+export const getListBlocklistSourcesDatabaseBlocklistSourceGetUrl = () => {
+
+
+
+
+  return `/database/blocklist-source/`
+}
+
+/**
+ * List all categories with their optional blocklist source config.
+ * @summary List Blocklist Sources
+ */
+export const listBlocklistSourcesDatabaseBlocklistSourceGet = async ( options?: Parameters<typeof fetchApi>[1]): Promise<listBlocklistSourcesDatabaseBlocklistSourceGetResponse> => {
+
+  return fetchApi<listBlocklistSourcesDatabaseBlocklistSourceGetResponse>(getListBlocklistSourcesDatabaseBlocklistSourceGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBlocklistSourcesDatabaseBlocklistSourceGetQueryKey = () => {
+    return [
+    `/database/blocklist-source/`
+    ] as const;
+    }
+
+
+export const getListBlocklistSourcesDatabaseBlocklistSourceGetQueryOptions = <TData = Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>, TError = void | HTTPValidationError>( options?: { query?:Partial<CreateQueryOptions<Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>, TError, TData>>, request?: SecondParameter<typeof fetchApi>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBlocklistSourcesDatabaseBlocklistSourceGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>> = ({ signal }) => listBlocklistSourcesDatabaseBlocklistSourceGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as CreateQueryOptions<Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBlocklistSourcesDatabaseBlocklistSourceGetQueryResult = NonNullable<Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>>
+export type ListBlocklistSourcesDatabaseBlocklistSourceGetQueryError = void | HTTPValidationError
+
+
+/**
+ * @summary List Blocklist Sources
+ */
+
+export function createListBlocklistSourcesDatabaseBlocklistSourceGet<TData = Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>, TError = void | HTTPValidationError>(
+  options?: () => { query?:Partial<CreateQueryOptions<Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>, TError, TData>>, request?: SecondParameter<typeof fetchApi>}
+ , queryClient?: () => QueryClient
+ ): CreateQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+
+
+  const query = createQuery(() => getListBlocklistSourcesDatabaseBlocklistSourceGetQueryOptions(options?.()), queryClient) as CreateQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return query
+}
+
+/**
+ * @summary List Blocklist Sources
+ */
+export const prefetchListBlocklistSourcesDatabaseBlocklistSourceGetQuery = async <TData = Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>, TError = void | HTTPValidationError>(
+ queryClient: QueryClient,  options?: { query?:Partial<CreateQueryOptions<Awaited<ReturnType<typeof listBlocklistSourcesDatabaseBlocklistSourceGet>>, TError, TData>>, request?: SecondParameter<typeof fetchApi>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getListBlocklistSourcesDatabaseBlocklistSourceGetQueryOptions(options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+
+
+
+
+export type upsertBlocklistSourceDatabaseBlocklistSourcePutResponse200 = {
+  data: ApiResponse
+  status: 200
+}
+
+export type upsertBlocklistSourceDatabaseBlocklistSourcePutResponse404 = {
+  data: void
+  status: 404
+}
+
+export type upsertBlocklistSourceDatabaseBlocklistSourcePutResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type upsertBlocklistSourceDatabaseBlocklistSourcePutResponseSuccess = (upsertBlocklistSourceDatabaseBlocklistSourcePutResponse200) & {
+  headers: Headers;
+};
+export type upsertBlocklistSourceDatabaseBlocklistSourcePutResponseError = (upsertBlocklistSourceDatabaseBlocklistSourcePutResponse404 | upsertBlocklistSourceDatabaseBlocklistSourcePutResponse422) & {
+  headers: Headers;
+};
+
+export type upsertBlocklistSourceDatabaseBlocklistSourcePutResponse = (upsertBlocklistSourceDatabaseBlocklistSourcePutResponseSuccess | upsertBlocklistSourceDatabaseBlocklistSourcePutResponseError)
+
+export const getUpsertBlocklistSourceDatabaseBlocklistSourcePutUrl = () => {
+
+
+
+
+  return `/database/blocklist-source/`
+}
+
+/**
+ * Validate then upsert URL+format for a category.
+ * @summary Upsert Blocklist Source
+ */
+export const upsertBlocklistSourceDatabaseBlocklistSourcePut = async (blocklistSource: BlocklistSource, options?: Parameters<typeof fetchApi>[1]): Promise<upsertBlocklistSourceDatabaseBlocklistSourcePutResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return fetchApi<upsertBlocklistSourceDatabaseBlocklistSourcePutResponse>(getUpsertBlocklistSourceDatabaseBlocklistSourcePutUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(blocklistSource)
+  }
+);}
+
+
+
+
+
+export const getUpsertBlocklistSourceDatabaseBlocklistSourcePutMutationKey = () => ['upsertBlocklistSourceDatabaseBlocklistSourcePut'] as const;
+
+export const getUpsertBlocklistSourceDatabaseBlocklistSourcePutMutationOptions = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof upsertBlocklistSourceDatabaseBlocklistSourcePut>>, TError,UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+): CreateMutationOptions<Awaited<ReturnType<typeof upsertBlocklistSourceDatabaseBlocklistSourcePut>>, TError,UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationVariables, TContext> => {
+
+const mutationKey = getUpsertBlocklistSourceDatabaseBlocklistSourcePutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertBlocklistSourceDatabaseBlocklistSourcePut>>, UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  upsertBlocklistSourceDatabaseBlocklistSourcePut(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationResult = NonNullable<Awaited<ReturnType<typeof upsertBlocklistSourceDatabaseBlocklistSourcePut>>>
+    export type UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationBody = BlocklistSource
+    export type UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationError = void | HTTPValidationError
+    export type UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationVariables = {data: BlocklistSource}
+
+    /**
+ * @summary Upsert Blocklist Source
+ */
+export const createUpsertBlocklistSourceDatabaseBlocklistSourcePut = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: () => { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof upsertBlocklistSourceDatabaseBlocklistSourcePut>>, TError,UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+ , queryClient?: () => QueryClient): CreateMutationResult<
+        Awaited<ReturnType<typeof upsertBlocklistSourceDatabaseBlocklistSourcePut>>,
+        TError,
+        UpsertBlocklistSourceDatabaseBlocklistSourcePutMutationVariables,
+        TContext
+      > => {
+      return createMutation(() => ({ ...getUpsertBlocklistSourceDatabaseBlocklistSourcePutMutationOptions(options?.()) }), queryClient);
+    }
+    export type deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse200 = {
+  data: ApiResponse
+  status: 200
+}
+
+export type deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse404 = {
+  data: void
+  status: 404
+}
+
+export type deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponseSuccess = (deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse200) & {
+  headers: Headers;
+};
+export type deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponseError = (deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse404 | deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse = (deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponseSuccess | deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponseError)
+
+export const getDeleteBlocklistSourceDatabaseBlocklistSourceDeleteUrl = (params?: DeleteBlocklistSourceDatabaseBlocklistSourceDeleteParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/database/blocklist-source/?${stringifiedParams}` : `/database/blocklist-source/`
+}
+
+/**
+ * Remove the remote source for a category (refresh disabled until set again).
+ * @summary Delete Blocklist Source
+ */
+export const deleteBlocklistSourceDatabaseBlocklistSourceDelete = async (params?: DeleteBlocklistSourceDatabaseBlocklistSourceDeleteParams, options?: Parameters<typeof fetchApi>[1]): Promise<deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse> => {
+
+  return fetchApi<deleteBlocklistSourceDatabaseBlocklistSourceDeleteResponse>(getDeleteBlocklistSourceDatabaseBlocklistSourceDeleteUrl(params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationKey = () => ['deleteBlocklistSourceDatabaseBlocklistSourceDelete'] as const;
+
+export const getDeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationOptions = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof deleteBlocklistSourceDatabaseBlocklistSourceDelete>>, TError,DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+): CreateMutationOptions<Awaited<ReturnType<typeof deleteBlocklistSourceDatabaseBlocklistSourceDelete>>, TError,DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBlocklistSourceDatabaseBlocklistSourceDelete>>, DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  deleteBlocklistSourceDatabaseBlocklistSourceDelete(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBlocklistSourceDatabaseBlocklistSourceDelete>>>
+
+    export type DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationError = void | HTTPValidationError
+    export type DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationVariables = {params?: DeleteBlocklistSourceDatabaseBlocklistSourceDeleteParams}
+
+    /**
+ * @summary Delete Blocklist Source
+ */
+export const createDeleteBlocklistSourceDatabaseBlocklistSourceDelete = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: () => { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof deleteBlocklistSourceDatabaseBlocklistSourceDelete>>, TError,DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+ , queryClient?: () => QueryClient): CreateMutationResult<
+        Awaited<ReturnType<typeof deleteBlocklistSourceDatabaseBlocklistSourceDelete>>,
+        TError,
+        DeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationVariables,
+        TContext
+      > => {
+      return createMutation(() => ({ ...getDeleteBlocklistSourceDatabaseBlocklistSourceDeleteMutationOptions(options?.()) }), queryClient);
+    }
+    export type validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse200 = {
+  data: ApiResponse
+  status: 200
+}
+
+export type validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse404 = {
+  data: void
+  status: 404
+}
+
+export type validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponseSuccess = (validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse200) & {
+  headers: Headers;
+};
+export type validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponseError = (validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse404 | validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse422) & {
+  headers: Headers;
+};
+
+export type validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse = (validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponseSuccess | validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponseError)
+
+export const getValidateBlocklistSourceDatabaseBlocklistSourceValidatePostUrl = () => {
+
+
+
+
+  return `/database/blocklist-source/validate`
+}
+
+/**
+ * Dry-run: fetch a sample and check the chosen format yields domains.
+ * @summary Validate Blocklist Source
+ */
+export const validateBlocklistSourceDatabaseBlocklistSourceValidatePost = async (blocklistSourceValidateRequest: BlocklistSourceValidateRequest, options?: Parameters<typeof fetchApi>[1]): Promise<validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return fetchApi<validateBlocklistSourceDatabaseBlocklistSourceValidatePostResponse>(getValidateBlocklistSourceDatabaseBlocklistSourceValidatePostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(blocklistSourceValidateRequest)
+  }
+);}
+
+
+
+
+
+export const getValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationKey = () => ['validateBlocklistSourceDatabaseBlocklistSourceValidatePost'] as const;
+
+export const getValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationOptions = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof validateBlocklistSourceDatabaseBlocklistSourceValidatePost>>, TError,ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+): CreateMutationOptions<Awaited<ReturnType<typeof validateBlocklistSourceDatabaseBlocklistSourceValidatePost>>, TError,ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationVariables, TContext> => {
+
+const mutationKey = getValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateBlocklistSourceDatabaseBlocklistSourceValidatePost>>, ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  validateBlocklistSourceDatabaseBlocklistSourceValidatePost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationResult = NonNullable<Awaited<ReturnType<typeof validateBlocklistSourceDatabaseBlocklistSourceValidatePost>>>
+    export type ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationBody = BlocklistSourceValidateRequest
+    export type ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationError = void | HTTPValidationError
+    export type ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationVariables = {data: BlocklistSourceValidateRequest}
+
+    /**
+ * @summary Validate Blocklist Source
+ */
+export const createValidateBlocklistSourceDatabaseBlocklistSourceValidatePost = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: () => { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof validateBlocklistSourceDatabaseBlocklistSourceValidatePost>>, TError,ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+ , queryClient?: () => QueryClient): CreateMutationResult<
+        Awaited<ReturnType<typeof validateBlocklistSourceDatabaseBlocklistSourceValidatePost>>,
+        TError,
+        ValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationVariables,
+        TContext
+      > => {
+      return createMutation(() => ({ ...getValidateBlocklistSourceDatabaseBlocklistSourceValidatePostMutationOptions(options?.()) }), queryClient);
+    }
+    export type resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse200 = {
+  data: ApiResponse
+  status: 200
+}
+
+export type resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse404 = {
+  data: void
+  status: 404
+}
+
+export type resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponseSuccess = (resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse200) & {
+  headers: Headers;
+};
+export type resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponseError = (resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse404 | resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse422) & {
+  headers: Headers;
+};
+
+export type resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse = (resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponseSuccess | resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponseError)
+
+export const getResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostUrl = (categoryId: number,) => {
+
+
+
+
+  return `/database/blocklist-source/reset/${categoryId}`
+}
+
+/**
+ * Restore the built-in default URL+format for a known category name.
+ * @summary Reset Blocklist Source
+ */
+export const resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost = async (categoryId: number, options?: Parameters<typeof fetchApi>[1]): Promise<resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse> => {
+
+  return fetchApi<resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostResponse>(getResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostUrl(categoryId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationKey = () => ['resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost'] as const;
+
+export const getResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationOptions = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost>>, TError,ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+): CreateMutationOptions<Awaited<ReturnType<typeof resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost>>, TError,ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationVariables, TContext> => {
+
+const mutationKey = getResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost>>, ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationVariables> = (props) => {
+          const {categoryId} = props ?? {};
+
+          return  resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost(categoryId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationResult = NonNullable<Awaited<ReturnType<typeof resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost>>>
+
+    export type ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationError = void | HTTPValidationError
+    export type ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationVariables = {categoryId: number}
+
+    /**
+ * @summary Reset Blocklist Source
+ */
+export const createResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: () => { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost>>, TError,ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+ , queryClient?: () => QueryClient): CreateMutationResult<
+        Awaited<ReturnType<typeof resetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPost>>,
+        TError,
+        ResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationVariables,
+        TContext
+      > => {
+      return createMutation(() => ({ ...getResetBlocklistSourceDatabaseBlocklistSourceResetCategoryIdPostMutationOptions(options?.()) }), queryClient);
+    }
     export type listDomainsDatabaseDomainGetResponse200 = {
   data: ApiResponse
   status: 200
@@ -1411,7 +1956,7 @@ export const prefetchListDomainsDatabaseDomainGetQuery = async <TData = Awaited<
 
   const queryOptions = getListDomainsDatabaseDomainGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -1862,7 +2407,7 @@ export const prefetchListGroupsDatabaseGroupGetQuery = async <TData = Awaited<Re
 
   const queryOptions = getListGroupsDatabaseGroupGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -2313,7 +2858,7 @@ export const prefetchListMetricsDatabaseMetricGetQuery = async <TData = Awaited<
 
   const queryOptions = getListMetricsDatabaseMetricGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -2764,7 +3309,7 @@ export const prefetchListStatisticsDatabaseStatisticGetQuery = async <TData = Aw
 
   const queryOptions = getListStatisticsDatabaseStatisticGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -3215,7 +3760,7 @@ export const prefetchListUsersDatabaseUserGetQuery = async <TData = Awaited<Retu
 
   const queryOptions = getListUsersDatabaseUserGetQueryOptions(params,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }

@@ -1,7 +1,9 @@
+"""API configuration (env-backed)."""
+
+from __future__ import annotations
+
 import os
 
-# Grabs the folder where the script runs.
-BASEDIR = os.path.abspath(os.path.dirname(__file__))
 BD_PATH_DEV = "database/database.db"
 BD_PATH_PROD = "/var/capy/database/database.db"
 
@@ -15,53 +17,43 @@ def _cors_origins(*extra: str) -> list[str]:
     ]
 
 
+def _env(name: str, default: str = "") -> str:
+    return (os.environ.get(name) or default).strip()
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = _env(name, str(default))
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
 class BaseConfig:
-    """
-    Configuration base, for all environments.
-    """
+    """Shared settings for all environments."""
 
     api_name: str = "Capy Privacy API"
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # Blocklist sources (override via BLOCKLIST_*_URL env vars)
-    blocklist_ads_url = os.environ.get(
-        "BLOCKLIST_ADS_URL",
-        "https://v.firebog.net/hosts/AdguardDNS.txt",
-    )
-    blocklist_malware_url = os.environ.get(
-        "BLOCKLIST_MALWARE_URL",
-        "https://v.firebog.net/hosts/Prigent-Malware.txt",
-    )
-    blocklist_tracking_url = os.environ.get(
-        "BLOCKLIST_TRACKING_URL",
-        "https://v.firebog.net/hosts/Easyprivacy.txt",
-    )
-    blocklist_phishing_url = os.environ.get(
-        "BLOCKLIST_PHISHING_URL",
-        "https://v.firebog.net/hosts/RPiList-Phishing.txt",
-    )
-    blocklist_adult_url = os.environ.get(
-        "BLOCKLIST_ADULT_URL",
-        "https://raw.githubusercontent.com/blocklistproject/Lists/master/porn.txt",
-    )
-    blocklist_gambling_url = os.environ.get(
-        "BLOCKLIST_GAMBLING_URL",
-        "https://raw.githubusercontent.com/blocklistproject/Lists/master/gambling.txt",
-    )
+    # --- SQLite paths ---
+    db_path_dev: str = BD_PATH_DEV
+    db_path_prod: str = BD_PATH_PROD
+
+    # --- dnsdist console (ACL sync) ---
+    core_host: str = _env("CORE_HOST", "host.docker.internal")
+    dnsdist_console_port: int = _env_int("DNSDIST_CONSOLE_PORT", 5199)
+    dnsdist_console_key: str = _env("DNSDIST_CONSOLE_KEY", "")
 
 
 class ProductionConfig(BaseConfig):
     api_env = "production"
-    api_secret = os.environ.get("API_SECRET", "")
+    api_secret = _env("API_SECRET", "")
     origins = _cors_origins()
-    SQLALCHEMY_DATABASE_URI = f"sqlite:///{os.path.join(BASEDIR, BD_PATH_PROD)}"
 
 
 class DevelopmentConfig(BaseConfig):
     api_env = "development"
     api_secret = "capybara"
     origins = _cors_origins("http://localhost:5173")
-    SQLALCHEMY_DATABASE_URI = f"sqlite:///{os.path.join(BASEDIR, BD_PATH_DEV)}"
 
 
 choice = {

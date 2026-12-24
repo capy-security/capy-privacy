@@ -541,7 +541,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Client ID to delete"
             }
           },
@@ -1099,8 +1106,291 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Category ID to delete"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "title": "Authentication token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/database/blocklist-source/": {
+      "get": {
+        "tags": [
+          "database"
+        ],
+        "summary": "List Blocklist Sources",
+        "description": "List all categories with their optional blocklist source config.",
+        "operationId": "list_blocklist_sources_database_blocklist_source__get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "title": "Authentication token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "database"
+        ],
+        "summary": "Upsert Blocklist Source",
+        "description": "Validate then upsert URL+format for a category.",
+        "operationId": "upsert_blocklist_source_database_blocklist_source__put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "title": "Authentication token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlocklistSource"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "database"
+        ],
+        "summary": "Delete Blocklist Source",
+        "description": "Remove the remote source for a category (refresh disabled until set again).",
+        "operationId": "delete_blocklist_source_database_blocklist_source__delete",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category ID whose source to remove"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "title": "Authentication token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/database/blocklist-source/validate": {
+      "post": {
+        "tags": [
+          "database"
+        ],
+        "summary": "Validate Blocklist Source",
+        "description": "Dry-run: fetch a sample and check the chosen format yields domains.",
+        "operationId": "validate_blocklist_source_database_blocklist_source_validate_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "title": "Authentication token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlocklistSourceValidateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/database/blocklist-source/reset/{category_id}": {
+      "post": {
+        "tags": [
+          "database"
+        ],
+        "summary": "Reset Blocklist Source",
+        "description": "Restore the built-in default URL+format for a known category name.",
+        "operationId": "reset_blocklist_source_database_blocklist_source_reset__category_id__post",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Category ID"
             }
           },
           {
@@ -1394,7 +1684,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Domain ID to delete"
             }
           },
@@ -1689,7 +1986,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Group ID to delete"
             }
           },
@@ -1984,7 +2288,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Metric ID to delete"
             }
           },
@@ -2279,7 +2590,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Statistic ID to delete"
             }
           },
@@ -2574,7 +2892,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "User ID to delete"
             }
           },
@@ -2742,7 +3067,7 @@
           "metrics"
         ],
         "summary": "Client Ips",
-        "description": "List distinct client IPs seen in DNS metrics.\n\nAggregates query counts and first/last seen timestamps, and marks each IP\nas registered (client table) or allowed (allowed_ip allowlist, including CIDR).",
+        "description": "List distinct client IPs seen in DNS metrics that are on the allowlist.\n\nNon-allowlisted clients are dropped at dnsdist and no longer appear in new\nmetrics; any historical denied rows are omitted here. Aggregates query\ncounts and first/last seen, and marks registration (client table) plus\nwhich allowlist entry (host/CIDR) matched.",
         "operationId": "client_ips_metrics_client_ips__get",
         "parameters": [
           {
@@ -3026,10 +3351,64 @@
         }
       }
     },
+    "/setup/clear/{category}": {
+      "delete": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Clear Category",
+        "description": "Delete all domains (and related statistics) for a category.",
+        "operationId": "clear_category_setup_clear__category__delete",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "title": "Authentication token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "simple health check\nreturns the api name",
+        "description": "Liveness probe used by Docker Compose (keep path stable).",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -3111,6 +3490,87 @@
           "data"
         ],
         "title": "ApiResponse"
+      },
+      "BlocklistSource": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source ID"
+          },
+          "category_id": {
+            "type": "integer",
+            "title": "Category ID"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Blocklist URL"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "hosts"
+            ],
+            "title": "Blocklist line format"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "url",
+          "format"
+        ],
+        "title": "BlocklistSource",
+        "example": {
+          "category_id": 1,
+          "format": "plain",
+          "url": "https://v.firebog.net/hosts/AdguardDNS.txt"
+        }
+      },
+      "BlocklistSourceValidateRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "hosts"
+            ],
+            "title": "Format"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "format"
+        ],
+        "title": "BlocklistSourceValidateRequest"
       },
       "Category": {
         "properties": {
@@ -3440,7 +3900,7 @@
               }
             ],
             "title": "Applied policy",
-            "description": "Block reason from Lua policy tags (e.g. capy-blocked, capy-deny)"
+            "description": "Block reason from Lua policy tags (e.g. capy-blocked)"
           }
         },
         "type": "object",

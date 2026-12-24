@@ -8,32 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from collections.abc import Iterable
 
-from api.dnsdist_console import DnsdistConsole
+from api.dnsdist.config import console_host, console_key, console_port
+from api.dnsdist.console import DnsdistConsole
 
 logger = logging.getLogger(__name__)
 
 LOOPBACK_MASKS = ("127.0.0.0/8", "::1/128")
-
-
-def _console_host() -> str:
-    return (os.environ.get("CORE_HOST") or "host.docker.internal").strip()
-
-
-def _console_port() -> int:
-    raw = (os.environ.get("DNSDIST_CONSOLE_PORT") or "5199").strip()
-    try:
-        return int(raw)
-    except ValueError:
-        logger.warning(f"Invalid DNSDIST_CONSOLE_PORT={raw!r}, using 5199")
-        return 5199
-
-
-def _console_key() -> str | None:
-    key = (os.environ.get("DNSDIST_CONSOLE_KEY") or "").strip()
-    return key or None
 
 
 def _escape_lua_string(value: str) -> str:
@@ -46,10 +28,10 @@ def _lua_string_list(masks: Iterable[str]) -> str:
 
 
 def _open_console() -> DnsdistConsole:
-    key = _console_key()
+    key = console_key()
     if not key:
         raise RuntimeError("DNSDIST_CONSOLE_KEY is not set")
-    return DnsdistConsole(key=key, host=_console_host(), port=_console_port())
+    return DnsdistConsole(key=key, host=console_host(), port=console_port())
 
 
 def _run_command(cmd: str) -> str:

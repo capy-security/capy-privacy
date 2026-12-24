@@ -7,5 +7,5 @@
  */
 
 export type DeleteDomainDatabaseDomainDeleteParams = {
-id?: number;
+id?: number | null;
 };

@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from peewee import SqliteDatabase, fn
 
-from api.database import get_database_fastapi
+from api.db import get_database_fastapi
 from api.models.allowed_ip import AllowedIPDB, find_matching_allow_entry
 from api.models.api import ApiResponse
 from api.models.client import ClientDB

@@ -7,5 +7,5 @@
  */
 
 export type DeleteMetricDatabaseMetricDeleteParams = {
-id?: number;
+id?: number | null;
 };

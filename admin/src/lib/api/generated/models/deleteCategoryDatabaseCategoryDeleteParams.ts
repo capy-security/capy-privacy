@@ -7,5 +7,5 @@
  */
 
 export type DeleteCategoryDatabaseCategoryDeleteParams = {
-id?: number;
+id?: number | null;
 };

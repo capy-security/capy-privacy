@@ -30,6 +30,6 @@ export interface Metric {
   blocked?: boolean;
   /** Reference to category table if domain was blocked */
   category_id?: number | null;
-  /** PowerDNS appliedPolicy name (e.g. capy-blocked, capy-deny) */
+  /** Block reason from Lua policy tags (e.g. capy-blocked) */
   applied_policy?: string | null;
 }

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from peewee import SqliteDatabase
 from pydantic import BaseModel, Field
 
-from api.database import get_database_fastapi, populate_database
+from api.db import get_database_fastapi, populate_database
 from api.models.api import ApiResponse
 from api.models.user import (
     LoginRequest,

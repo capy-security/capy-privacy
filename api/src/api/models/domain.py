@@ -1,5 +1,4 @@
 import logging
-from enum import IntEnum
 
 from peewee import (
     AutoField,
@@ -13,13 +12,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.models.category import CategoryDB
 
 LOGGER = logging.getLogger(__name__)
-
-
-class DomainCategory(IntEnum):
-    ads = 1
-    adult = 2
-    violence = 3
-    undefined = 99
 
 
 class Domain(BaseModel):

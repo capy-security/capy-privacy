@@ -7,5 +7,5 @@
  */
 
 export type DeleteStatisticDatabaseStatisticDeleteParams = {
-id?: number;
+id?: number | null;
 };

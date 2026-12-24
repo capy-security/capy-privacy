@@ -45,8 +45,7 @@ export const getHealthHealthGetUrl = () => {
 }
 
 /**
- * simple health check
- * returns the api name
+ * Liveness probe used by Docker Compose (keep path stable).
  * @summary Health
  */
 export const healthHealthGet = async ( options?: Parameters<typeof fetchApi>[1]): Promise<healthHealthGetResponse> => {
@@ -119,7 +118,7 @@ export const prefetchHealthHealthGetQuery = async <TData = Awaited<ReturnType<ty
 
   const queryOptions = getHealthHealthGetQueryOptions(options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }

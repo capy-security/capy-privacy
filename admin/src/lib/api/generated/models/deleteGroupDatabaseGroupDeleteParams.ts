@@ -7,5 +7,5 @@
  */
 
 export type DeleteGroupDatabaseGroupDeleteParams = {
-id?: number;
+id?: number | null;
 };

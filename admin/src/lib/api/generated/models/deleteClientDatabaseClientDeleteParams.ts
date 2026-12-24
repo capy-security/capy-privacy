@@ -7,5 +7,5 @@
  */
 
 export type DeleteClientDatabaseClientDeleteParams = {
-id?: number;
+id?: number | null;
 };

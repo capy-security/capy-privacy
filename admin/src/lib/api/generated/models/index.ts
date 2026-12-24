@@ -8,11 +8,16 @@
 
 export * from './allowedIP.ts';
 export * from './apiResponse.ts';
+export * from './blocklistSource.ts';
+export * from './blocklistSourceFormat.ts';
+export * from './blocklistSourceValidateRequest.ts';
+export * from './blocklistSourceValidateRequestFormat.ts';
 export * from './category.ts';
 export * from './cleanMetricsMetricsCleanDeleteParams.ts';
 export * from './client.ts';
 export * from './clientIpsMetricsClientIpsGetParams.ts';
 export * from './deleteAllowedIpDatabaseAllowedIpDeleteParams.ts';
+export * from './deleteBlocklistSourceDatabaseBlocklistSourceDeleteParams.ts';
 export * from './deleteCategoryDatabaseCategoryDeleteParams.ts';
 export * from './deleteClientDatabaseClientDeleteParams.ts';
 export * from './deleteDomainDatabaseDomainDeleteParams.ts';

@@ -1,4 +1,3 @@
-# from fastapi.staticfiles import StaticFiles
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -7,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.configuration import api_conf
-from api.database import close_database, get_database_fastapi
+from api.db import close_database, get_database_fastapi
 from api.log_setup import setup_logging
 from api.routers.auth import router as router_auth
 from api.routers.database import router as router_database
@@ -15,14 +14,13 @@ from api.routers.metrics import router as router_metrics
 from api.routers.setup import router as router_setup
 from api.routers.system import router as router_system
 
-# setup logging
 setup_logging()
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from api.dnsdist_acl import sync_acl_with_retry
+    from api.dnsdist import sync_acl_with_retry
 
     logger.info("starting API...")
     logger.info(f"origins: {api_conf.origins!s}")
@@ -47,7 +45,6 @@ api = FastAPI(
     lifespan=lifespan,
 )
 
-
 api.include_router(router_auth)
 api.include_router(router_database)
 api.include_router(router_metrics)
@@ -60,12 +57,9 @@ api.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# api.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @api.get("/health")
 async def health():
-    """simple health check
-    returns the api name
-    """
+    """Liveness probe used by Docker Compose (keep path stable)."""
     return {"message": api_conf.api_name}

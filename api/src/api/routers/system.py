@@ -11,7 +11,7 @@ import psutil
 from fastapi import APIRouter, Depends, HTTPException
 from peewee import SqliteDatabase
 
-from api.database import get_database_fastapi, get_database_path
+from api.db import get_database_fastapi, get_database_path
 from api.models.api import ApiResponse
 from api.security import check_authorization
 

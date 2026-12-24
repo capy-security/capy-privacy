@@ -1,10 +1,15 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
+from peewee import SqliteDatabase
 
-from api.database import populate_database
-from api.load import load_category_domains, supported_blocklist_categories
+from api.blocklists import load_category_domains, supported_blocklist_categories
+from api.db import get_database_fastapi, populate_database
+from api.models.category import CategoryDB
+from api.models.domain import DomainDB
+from api.models.statistic import StatisticDB
+from api.security import check_authorization
 
 logger = logging.getLogger(__name__)
 
@@ -64,5 +69,45 @@ async def update_category(
         "inserted": total_inserted,
         "skipped": skipped,
         "attempted": total_attempted,
+    }
+
+
+@router.delete("/clear/{category}")
+async def clear_category(
+    category: Annotated[str, Path(title="Category name")],
+    database: Annotated[SqliteDatabase, Depends(get_database_fastapi)],
+    authorization: Annotated[str, Depends(check_authorization)],
+):
+    """
+    Delete all domains (and related statistics) for a category.
+    """
+    cat = CategoryDB.get_or_none(CategoryDB.name == category)
+    if not cat:
+        return {"status": "error", "message": "category not found"}
+
+    try:
+        with database.atomic():
+            domain_ids = DomainDB.select(DomainDB.id).where(DomainDB.category == cat.id)
+            stats_deleted = (
+                StatisticDB.delete()
+                .where(StatisticDB.domain.in_(domain_ids))
+                .execute()
+            )
+            deleted = (
+                DomainDB.delete().where(DomainDB.category == cat.id).execute()
+            )
+    except Exception:
+        logger.exception(f"Failed to clear category={category}")
+        return {
+            "status": "error",
+            "message": f"Failed to clear {category} domains",
+            "deleted": 0,
+        }
+
+    return {
+        "status": "ok",
+        "message": f"Deleted {deleted} domains from {category}",
+        "deleted": deleted,
+        "statistics_deleted": stats_deleted,
     }
 

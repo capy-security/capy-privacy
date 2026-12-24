@@ -7,5 +7,5 @@
  */
 
 export type DeleteUserDatabaseUserDeleteParams = {
-id?: number;
+id?: number | null;
 };

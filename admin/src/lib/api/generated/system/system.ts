@@ -131,7 +131,7 @@ export const prefetchSystemHealthSystemHealthGetQuery = async <TData = Awaited<R
 
   const queryOptions = getSystemHealthSystemHealthGetQueryOptions(options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -241,7 +241,7 @@ export const prefetchSystemInfoSystemInfoGetQuery = async <TData = Awaited<Retur
 
   const queryOptions = getSystemInfoSystemInfoGetQueryOptions(options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -352,7 +352,7 @@ export const prefetchSystemNetworkSystemNetworkGetQuery = async <TData = Awaited
 
   const queryOptions = getSystemNetworkSystemNetworkGetQueryOptions(options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -478,7 +478,7 @@ export const prefetchGetDatabaseSizeSystemDatabaseSizeGetQuery = async <TData = 
 
   const queryOptions = getGetDatabaseSizeSystemDatabaseSizeGetQueryOptions(options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }

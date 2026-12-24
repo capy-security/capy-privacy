@@ -6,12 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  createMutation,
   createQuery
 } from '@tanstack/svelte-query';
 import type {
+  CreateMutationOptions,
+  CreateMutationResult,
   CreateQueryOptions,
   CreateQueryResult,
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey
@@ -129,7 +133,7 @@ export const prefetchSetupSetupGetQuery = async <TData = Awaited<ReturnType<type
 
   const queryOptions = getSetupSetupGetQueryOptions(options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -244,7 +248,7 @@ export const prefetchUpdateCategorySetupUpdateCategoryGetQuery = async <TData = 
 
   const queryOptions = getUpdateCategorySetupUpdateCategoryGetQueryOptions(category,options)
 
-  await queryClient.prefetchQuery(queryOptions);
+  await queryClient.query(queryOptions).catch(() => {});
 
   return queryClient;
 }
@@ -253,3 +257,101 @@ export const prefetchUpdateCategorySetupUpdateCategoryGetQuery = async <TData = 
 
 
 
+export type clearCategorySetupClearCategoryDeleteResponse200 = {
+  data: unknown
+  status: 200
+}
+
+export type clearCategorySetupClearCategoryDeleteResponse404 = {
+  data: void
+  status: 404
+}
+
+export type clearCategorySetupClearCategoryDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type clearCategorySetupClearCategoryDeleteResponseSuccess = (clearCategorySetupClearCategoryDeleteResponse200) & {
+  headers: Headers;
+};
+export type clearCategorySetupClearCategoryDeleteResponseError = (clearCategorySetupClearCategoryDeleteResponse404 | clearCategorySetupClearCategoryDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type clearCategorySetupClearCategoryDeleteResponse = (clearCategorySetupClearCategoryDeleteResponseSuccess | clearCategorySetupClearCategoryDeleteResponseError)
+
+export const getClearCategorySetupClearCategoryDeleteUrl = (category: string,) => {
+
+
+
+
+  return `/setup/clear/${category}`
+}
+
+/**
+ * Delete all domains (and related statistics) for a category.
+ * @summary Clear Category
+ */
+export const clearCategorySetupClearCategoryDelete = async (category: string, options?: Parameters<typeof fetchApi>[1]): Promise<clearCategorySetupClearCategoryDeleteResponse> => {
+
+  return fetchApi<clearCategorySetupClearCategoryDeleteResponse>(getClearCategorySetupClearCategoryDeleteUrl(category),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getClearCategorySetupClearCategoryDeleteMutationKey = () => ['clearCategorySetupClearCategoryDelete'] as const;
+
+export const getClearCategorySetupClearCategoryDeleteMutationOptions = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof clearCategorySetupClearCategoryDelete>>, TError,ClearCategorySetupClearCategoryDeleteMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+): CreateMutationOptions<Awaited<ReturnType<typeof clearCategorySetupClearCategoryDelete>>, TError,ClearCategorySetupClearCategoryDeleteMutationVariables, TContext> => {
+
+const mutationKey = getClearCategorySetupClearCategoryDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearCategorySetupClearCategoryDelete>>, ClearCategorySetupClearCategoryDeleteMutationVariables> = (props) => {
+          const {category} = props ?? {};
+
+          return  clearCategorySetupClearCategoryDelete(category,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearCategorySetupClearCategoryDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof clearCategorySetupClearCategoryDelete>>>
+
+    export type ClearCategorySetupClearCategoryDeleteMutationError = void | HTTPValidationError
+    export type ClearCategorySetupClearCategoryDeleteMutationVariables = {category: string}
+
+    /**
+ * @summary Clear Category
+ */
+export const createClearCategorySetupClearCategoryDelete = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: () => { mutation?:CreateMutationOptions<Awaited<ReturnType<typeof clearCategorySetupClearCategoryDelete>>, TError,ClearCategorySetupClearCategoryDeleteMutationVariables, TContext>, request?: SecondParameter<typeof fetchApi>}
+ , queryClient?: () => QueryClient): CreateMutationResult<
+        Awaited<ReturnType<typeof clearCategorySetupClearCategoryDelete>>,
+        TError,
+        ClearCategorySetupClearCategoryDeleteMutationVariables,
+        TContext
+      > => {
+      return createMutation(() => ({ ...getClearCategorySetupClearCategoryDeleteMutationOptions(options?.()) }), queryClient);
+    }
