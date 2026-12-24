@@ -38,11 +38,15 @@
 	const bottomItems: NavItem[] = [
 		{ icon: 'signal', label: 'Client IPs', href: '/client-ips' },
 		{ icon: 'users', label: 'Users', href: '/users' },
-		{ icon: 'cog', label: 'Configuration', href: '/configuration' }
+		{ icon: 'computer', label: 'System', href: '/configuration' },
+		{ icon: 'cog', label: 'Database', href: '/database' },
+		{ icon: 'tag', label: 'Blocklists', href: '/blocklists' }
 	];
 
 	const PATH_TITLES: [string, string][] = [
-		['/configuration', 'Configuration'],
+		['/blocklists', 'Blocklists'],
+		['/database', 'Database'],
+		['/configuration', 'System'],
 		['/client-ips', 'Client IPs'],
 		['/statistics', 'Statistics'],
 		['/policies', 'Policies'],

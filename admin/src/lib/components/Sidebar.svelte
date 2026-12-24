@@ -16,6 +16,8 @@
 		| '/statistics'
 		| '/users'
 		| '/configuration'
+		| '/database'
+		| '/blocklists'
 		| '/profile'
 	>;
 
