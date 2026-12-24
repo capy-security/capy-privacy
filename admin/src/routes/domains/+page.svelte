@@ -8,10 +8,18 @@
 		createCreateDomainDatabaseDomainPost,
 		createUpdateDomainDatabaseDomainPut,
 		createDeleteDomainDatabaseDomainDelete,
+		createUpdateCategoryDatabaseCategoryPut,
+		createCreateCategoryDatabaseCategoryPost,
+		createDeleteCategoryDatabaseCategoryDelete,
 		getListDomainsDatabaseDomainGetQueryKey,
+		getListCategoriesDatabaseCategoryGetQueryKey,
 		listDomainsDatabaseDomainGet,
+		listBlocklistSourcesDatabaseBlocklistSourceGet,
 	} from '$lib/api/generated/database/database';
-	import { updateCategorySetupUpdateCategoryGet } from '$lib/api/generated/setup/setup';
+	import {
+		updateCategorySetupUpdateCategoryGet,
+		clearCategorySetupClearCategoryDelete
+	} from '$lib/api/generated/setup/setup';
 	import type { ApiResponse } from '$lib/api/generated/models';
 	import {
 		ChevronLeft,
@@ -21,10 +29,10 @@
 		PencilSquare,
 		Trash,
 		ArrowPath,
-		Funnel
+		ArchiveBoxXMark
 	} from 'svelte-heros-v2';
 	import type { Domain, DomainFormData } from '$lib/models/domain';
-	import type { Category } from '$lib/models/category';
+	import type { Category, CategoryFormData } from '$lib/models/category';
 	import { parseTableResponse } from '$lib/api/fetchTableData';
 	import { getErrorMessage } from '$lib/utils/errorHandler';
 	import { itemsPerPageForWidth } from '$lib/utils/pageSize';
@@ -69,15 +77,8 @@
 	let allCategories = $derived(categoriesQuery.data?.items ?? []);
 	let isLoadingCategories = $derived(categoriesQuery.isPending);
 
-	/** Categories that have a remote blocklist via GET /setup/update/{category} */
-	const UPDATABLE_CATEGORIES = new Set([
-		'ads',
-		'malware',
-		'tracking',
-		'phishing',
-		'adult',
-		'gambling'
-	]);
+	/** Category names that have a configured remote blocklist source URL. */
+	let updatableCategoryNames = $state<Set<string>>(new Set());
 
 	let categoryCounts = $state<Record<number, number>>({});
 	let countsLoading = $state(false);
@@ -87,6 +88,31 @@
 			.filter((id): id is number => id !== undefined)
 			.join(',')
 	);
+
+	async function refreshUpdatableCategories() {
+		if (!user.token) {
+			updatableCategoryNames = new Set();
+			return;
+		}
+		try {
+			const res = await listBlocklistSourcesDatabaseBlocklistSourceGet({
+				headers: { Authorization: `Bearer ${user.token}` }
+			});
+			const apiResponse = res.data as ApiResponse | undefined;
+			const items = (apiResponse?.data ?? []) as Array<{
+				category_name?: string;
+				url?: string | null;
+			}>;
+			updatableCategoryNames = new Set(
+				items
+					.filter((item) => Boolean(item.url?.trim()) && item.category_name)
+					.map((item) => item.category_name as string)
+			);
+		} catch (err) {
+			console.error('Error loading blocklist sources:', err);
+			updatableCategoryNames = new Set();
+		}
+	}
 
 	async function refreshCategoryCounts() {
 		if (!user.token || allCategories.length === 0) {
@@ -133,7 +159,7 @@
 		if (!key || !token) return;
 		let cancelled = false;
 		(async () => {
-			await refreshCategoryCounts();
+			await Promise.all([refreshCategoryCounts(), refreshUpdatableCategories()]);
 			if (cancelled) return;
 		})();
 		return () => {
@@ -392,9 +418,92 @@
 	let updatingCategory = $state<string | null>(null);
 	let updateBlocklistError = $state<string | null>(null);
 	let updateBlocklistSuccess = $state<string | null>(null);
+	let clearingCategory = $state<string | null>(null);
+	let categoryToClear = $state<Category | null>(null);
+	let isClearCategoryModalOpen = $state(false);
+	let clearCategoryError = $state<string | null>(null);
+
+	let isEditCategoryModalOpen = $state(false);
+	let editCategoryError = $state<string | null>(null);
+	let editingCategory = $state<Category | null>(null);
+	let categoryEditFormData = $state<CategoryFormData>({
+		name: '',
+		description: ''
+	});
+
+	let isCreateCategoryModalOpen = $state(false);
+	let createCategoryError = $state<string | null>(null);
+	let createCategoryFormData = $state<CategoryFormData>({
+		name: '',
+		description: ''
+	});
+
+	let isDeleteCategoryModalOpen = $state(false);
+	let deleteCategoryError = $state<string | null>(null);
+	let categoryToDelete = $state<Category | null>(null);
+
+	const updateCategoryMutation = createUpdateCategoryDatabaseCategoryPut(() => ({
+		request: { headers: { Authorization: `Bearer ${user.token}` } },
+		mutation: {
+			onSuccess: () => {
+				closeEditCategoryModal();
+				queryClient.invalidateQueries({
+					queryKey: getListCategoriesDatabaseCategoryGetQueryKey()
+				});
+			}
+		}
+	}));
+	let isSavingCategory = $derived(updateCategoryMutation.isPending);
+	$effect(() => {
+		editCategoryError = (updateCategoryMutation.error as Error | undefined)?.message ?? null;
+	});
+
+	const createCategoryMutation = createCreateCategoryDatabaseCategoryPost(() => ({
+		request: { headers: { Authorization: `Bearer ${user.token}` } },
+		mutation: {
+			onSuccess: () => {
+				closeCreateCategoryModal();
+				queryClient.invalidateQueries({
+					queryKey: getListCategoriesDatabaseCategoryGetQueryKey()
+				});
+			}
+		}
+	}));
+	let isCreatingCategory = $derived(createCategoryMutation.isPending);
+	$effect(() => {
+		createCategoryError =
+			(createCategoryMutation.error as Error | undefined)?.message ?? null;
+	});
+
+	const deleteCategoryMutation = createDeleteCategoryDatabaseCategoryDelete(() => ({
+		request: { headers: { Authorization: `Bearer ${user.token}` } },
+		mutation: {
+			onSuccess: () => {
+				const deletedId = categoryToDelete?.id;
+				closeDeleteCategoryModal();
+				closeEditCategoryModal();
+				if (deletedId != null && filterCategory === deletedId) {
+					filterCategory = null;
+				}
+				queryClient.invalidateQueries({
+					queryKey: getListCategoriesDatabaseCategoryGetQueryKey()
+				});
+				queryClient.invalidateQueries({
+					queryKey: getListDomainsDatabaseDomainGetQueryKey()
+				});
+				refreshCategoryCounts();
+				refreshUpdatableCategories();
+			}
+		}
+	}));
+	let isDeletingCategory = $derived(deleteCategoryMutation.isPending);
+	$effect(() => {
+		deleteCategoryError =
+			(deleteCategoryMutation.error as Error | undefined)?.message ?? null;
+	});
 
 	function canUpdateCategory(category: Category): boolean {
-		return Boolean(category.name && UPDATABLE_CATEGORIES.has(category.name));
+		return Boolean(category.name && updatableCategoryNames.has(category.name));
 	}
 
 	function filterByCategory(categoryId: number) {
@@ -407,6 +516,111 @@
 			filterStatusString = 'all';
 		}
 		currentPage = 1;
+	}
+
+	function openClearCategoryModal(category: Category) {
+		categoryToClear = category;
+		isClearCategoryModalOpen = true;
+		clearCategoryError = null;
+	}
+
+	function closeClearCategoryModal() {
+		isClearCategoryModalOpen = false;
+		clearCategoryError = null;
+		categoryToClear = null;
+	}
+
+	function openEditCategoryModal(category: Category) {
+		editingCategory = category;
+		isEditCategoryModalOpen = true;
+		editCategoryError = null;
+		categoryEditFormData = {
+			name: category.name || '',
+			description: category.description || ''
+		};
+	}
+
+	function closeEditCategoryModal() {
+		isEditCategoryModalOpen = false;
+		editCategoryError = null;
+		editingCategory = null;
+		categoryEditFormData = { name: '', description: '' };
+	}
+
+	function openCreateCategoryModal() {
+		isCreateCategoryModalOpen = true;
+		createCategoryError = null;
+		createCategoryFormData = { name: '', description: '' };
+	}
+
+	function closeCreateCategoryModal() {
+		isCreateCategoryModalOpen = false;
+		createCategoryError = null;
+		createCategoryFormData = { name: '', description: '' };
+	}
+
+	function openDeleteCategoryModal(category: Category) {
+		categoryToDelete = category;
+		isEditCategoryModalOpen = false;
+		editCategoryError = null;
+		isDeleteCategoryModalOpen = true;
+		deleteCategoryError = null;
+	}
+
+	function closeDeleteCategoryModal() {
+		isDeleteCategoryModalOpen = false;
+		deleteCategoryError = null;
+		categoryToDelete = null;
+	}
+
+	function handleSaveCategory() {
+		if (!user.token || !editingCategory?.id) {
+			editCategoryError = 'Not authenticated or invalid category';
+			return;
+		}
+		const trimmedName = categoryEditFormData.name?.trim() || '';
+		if (!trimmedName) {
+			editCategoryError = 'Name is required';
+			return;
+		}
+		editCategoryError = null;
+		const trimmedDescription = categoryEditFormData.description?.trim();
+		updateCategoryMutation.mutate({
+			data: {
+				id: editingCategory.id,
+				name: trimmedName,
+				description: trimmedDescription || ''
+			}
+		});
+	}
+
+	function handleCreateCategory() {
+		if (!user.token) {
+			createCategoryError = 'Not authenticated';
+			return;
+		}
+		const trimmedName = createCategoryFormData.name?.trim() || '';
+		if (!trimmedName) {
+			createCategoryError = 'Name is required';
+			return;
+		}
+		createCategoryError = null;
+		const trimmedDescription = createCategoryFormData.description?.trim();
+		createCategoryMutation.mutate({
+			data: {
+				name: trimmedName,
+				...(trimmedDescription ? { description: trimmedDescription } : {})
+			}
+		});
+	}
+
+	function handleDeleteCategory() {
+		if (!user.token || !categoryToDelete?.id) {
+			deleteCategoryError = 'Not authenticated or invalid category';
+			return;
+		}
+		deleteCategoryError = null;
+		deleteCategoryMutation.mutate({ params: { id: categoryToDelete.id } });
 	}
 
 	async function handleUpdateCategory(category: Category) {
@@ -456,6 +670,53 @@
 			updateBlocklistError = err instanceof Error ? err.message : 'An error occurred';
 		} finally {
 			updatingCategory = null;
+		}
+	}
+
+	async function handleClearCategory() {
+		if (!user.token || !categoryToClear?.name) {
+			clearCategoryError = 'Not authenticated or invalid category';
+			return;
+		}
+
+		const categoryName = categoryToClear.name;
+		clearingCategory = categoryName;
+		clearCategoryError = null;
+
+		try {
+			const response = await clearCategorySetupClearCategoryDelete(categoryName, {
+				headers: {
+					Authorization: `Bearer ${user.token}`
+				}
+			});
+
+			if (response.status === 200 && response.data) {
+				const data = response.data as { status?: string; message?: string };
+				if (data.status === 'ok') {
+					updateBlocklistSuccess =
+						data.message ?? `Cleared ${categoryName} domains successfully`;
+					closeClearCategoryModal();
+					queryClient.invalidateQueries({
+						queryKey: getListDomainsDatabaseDomainGetQueryKey()
+					});
+					await refreshCategoryCounts();
+					setTimeout(() => {
+						updateBlocklistSuccess = null;
+					}, 4000);
+				} else {
+					clearCategoryError =
+						data.message ?? `Failed to clear ${categoryName} domains`;
+				}
+			} else {
+				const errorResponse = response.data as { message?: string } | undefined;
+				clearCategoryError =
+					errorResponse?.message ?? `Failed to clear ${categoryName} domains`;
+			}
+		} catch (err) {
+			console.error(`Error clearing ${categoryName} domains:`, err);
+			clearCategoryError = err instanceof Error ? err.message : 'An error occurred';
+		} finally {
+			clearingCategory = null;
 		}
 	}
 
@@ -584,10 +845,22 @@
 				if (isModalOpen) closeModal();
 				if (isEditModalOpen) closeEditModal();
 				if (isDeleteModalOpen) closeDeleteModal();
+				if (isClearCategoryModalOpen) closeClearCategoryModal();
+				if (isEditCategoryModalOpen) closeEditCategoryModal();
+				if (isCreateCategoryModalOpen) closeCreateCategoryModal();
+				if (isDeleteCategoryModalOpen) closeDeleteCategoryModal();
 			}
 		}
 
-		if (isModalOpen || isEditModalOpen || isDeleteModalOpen) {
+		if (
+			isModalOpen ||
+			isEditModalOpen ||
+			isDeleteModalOpen ||
+			isClearCategoryModalOpen ||
+			isEditCategoryModalOpen ||
+			isCreateCategoryModalOpen ||
+			isDeleteCategoryModalOpen
+		) {
 			document.addEventListener('keydown', handleEscape);
 			return () => {
 				document.removeEventListener('keydown', handleEscape);
@@ -599,30 +872,62 @@
 <div>
 	<!-- Category cards -->
 	{#if isLoadingCategories && allCategories.length === 0}
-		<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-			{#each Array(7) as _}
+		<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+			{#each Array(6) as _}
 				<div class="h-24 animate-pulse rounded-xl border border-white/20 bg-white/5"></div>
 			{/each}
 		</div>
 	{:else if allCategories.length > 0}
-		<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+		<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 			{#each allCategories as category}
 				{#if category.id !== undefined}
 					{@const isActive = filterCategory === category.id}
 					{@const count = categoryCounts[category.id]}
 					{@const isUpdating = updatingCategory === category.name}
+					{@const isClearing = clearingCategory === category.name}
+					{@const hasDomains = (count ?? 0) > 0}
 					<div
-						class="rounded-xl border p-3 shadow-lg backdrop-blur-sm transition-all {isActive
+						role="button"
+						tabindex="0"
+						aria-pressed={isActive}
+						aria-label={isActive
+							? `Clear ${category.name} filter`
+							: `Filter by ${category.name}`}
+						onclick={() => filterByCategory(category.id!)}
+						onkeydown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								filterByCategory(category.id!);
+							}
+						}}
+						class="cursor-pointer rounded-xl border p-3 shadow-lg backdrop-blur-sm transition-all {isActive
 							? 'border-violet-400/60 bg-violet-500/20'
 							: 'border-white/20 bg-white/10 hover:bg-white/15'}"
 					>
 						<div class="mb-2 min-w-0">
-							<p
-								class="truncate text-sm font-semibold capitalize text-[color:var(--shell-text)]"
-								title={category.name}
-							>
-								{category.name || `Category #${category.id}`}
-							</p>
+							<div class="flex items-center gap-1">
+								<p
+									class="min-w-0 flex-1 truncate text-sm font-semibold capitalize text-[color:var(--shell-text)]"
+									title={category.name}
+								>
+									{category.name || `Category #${category.id}`}
+								</p>
+								{#if canUpdateCategory(category)}
+									<button
+										type="button"
+										onclick={(e) => {
+											e.stopPropagation();
+											handleUpdateCategory(category);
+										}}
+										disabled={isUpdating || updatingCategory !== null || clearingCategory !== null}
+										class="shrink-0 rounded-md p-1 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)] disabled:cursor-not-allowed disabled:opacity-50"
+										aria-label="Update {category.name} blocklist"
+										title="Update blocklist"
+									>
+										<ArrowPath class="h-4 w-4 {isUpdating ? 'animate-spin' : ''}" />
+									</button>
+								{/if}
+							</div>
 							<p class="mt-1 text-2xl font-bold tabular-nums text-violet-300">
 								{#if countsLoading && count === undefined}
 									<span class="inline-block h-7 w-10 animate-pulse rounded bg-white/10"></span>
@@ -633,31 +938,44 @@
 							<p class="text-xs text-[color:var(--shell-muted)]">domains</p>
 						</div>
 						<div class="flex items-center gap-1">
-							{#if canUpdateCategory(category)}
-								<button
-									type="button"
-									onclick={() => handleUpdateCategory(category)}
-									disabled={isUpdating || updatingCategory !== null}
-									class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)] disabled:cursor-not-allowed disabled:opacity-50"
-									aria-label="Update {category.name} blocklist"
-									title="Update blocklist"
-								>
-									<ArrowPath class="h-4 w-4 {isUpdating ? 'animate-spin' : ''}" />
-								</button>
-							{/if}
 							<button
 								type="button"
-								onclick={() => filterByCategory(category.id!)}
-								class="rounded-md p-1.5 transition-colors {isActive
-									? 'bg-violet-500/30 text-violet-200'
-									: 'text-[color:var(--shell-muted)] hover:bg-white/20 hover:text-[color:var(--shell-text)]'}"
-								aria-label={isActive
-									? `Clear ${category.name} filter`
-									: `Filter by ${category.name}`}
-								aria-pressed={isActive}
-								title={isActive ? 'Clear filter' : 'Filter domains'}
+								onclick={(e) => {
+									e.stopPropagation();
+									openEditCategoryModal(category);
+								}}
+								disabled={isSavingCategory || updatingCategory !== null || clearingCategory !== null}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-white/20 hover:text-[color:var(--shell-text)] disabled:cursor-not-allowed disabled:opacity-50"
+								aria-label="Edit {category.name} category"
+								title="Edit category"
 							>
-								<Funnel class="h-4 w-4" />
+								<PencilSquare class="h-4 w-4" />
+							</button>
+							<button
+								type="button"
+								onclick={(e) => {
+									e.stopPropagation();
+									openClearCategoryModal(category);
+								}}
+								disabled={!hasDomains || isClearing || clearingCategory !== null || updatingCategory !== null}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-amber-500/20 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
+								aria-label="Empty all {category.name} domains"
+								title="Empty all domains"
+							>
+								<ArchiveBoxXMark class="h-4 w-4 {isClearing ? 'animate-pulse' : ''}" />
+							</button>
+							<button
+								type="button"
+								onclick={(e) => {
+									e.stopPropagation();
+									openDeleteCategoryModal(category);
+								}}
+								disabled={isDeletingCategory}
+								class="rounded-md p-1.5 text-[color:var(--shell-muted)] transition-colors hover:bg-red-500/20 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-50"
+								aria-label="Delete {category.name} category"
+								title="Delete category"
+							>
+								<Trash class="h-4 w-4" />
 							</button>
 						</div>
 					</div>
@@ -675,6 +993,15 @@
 		>
 			<Plus class="h-5 w-5" />
 			<span class="hidden md:inline">Create Domain</span>
+		</button>
+
+		<!-- Create Category Button -->
+		<button
+			onclick={openCreateCategoryModal}
+			class="flex items-center justify-center p-2 md:px-4 md:py-2 md:gap-2 rounded-md border border-white/20 bg-white/10 font-medium text-white transition-colors hover:bg-white/20"
+		>
+			<Plus class="h-5 w-5" />
+			<span class="hidden md:inline">Create Category</span>
 		</button>
 
 		<!-- Separator -->
@@ -1287,6 +1614,399 @@
 				>
 					<Trash class="h-5 w-5" />
 					<span class="hidden md:inline">{isDeleting ? 'Deleting...' : 'Delete Domain'}</span>
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Clear Category Confirmation Modal -->
+{#if isClearCategoryModalOpen && categoryToClear}
+	<!-- Backdrop -->
+	<div
+		class="fixed inset-0 z-[2000] bg-black/50 backdrop-blur-sm"
+		onclick={closeClearCategoryModal}
+		onkeydown={(e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				closeClearCategoryModal();
+			}
+		}}
+		role="button"
+		tabindex="0"
+		aria-label="Close modal"
+	></div>
+
+	<!-- Modal -->
+	<div
+		class="fixed top-1/2 left-1/2 z-[2001] w-full max-w-md -translate-x-1/2 -translate-y-1/2 transform rounded-lg border border-white/20 bg-gradient-to-br from-violet-900/90 to-purple-900/90 p-6 shadow-2xl backdrop-blur-md"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="clear-category-modal-title"
+		tabindex="-1"
+		onclick={(e) => e.stopPropagation()}
+		onkeydown={(e) => {
+			if (e.key === 'Escape') {
+				closeClearCategoryModal();
+			}
+		}}
+	>
+		<div class="mb-4 flex items-center justify-between">
+			<h2 id="clear-category-modal-title" class="text-2xl font-bold text-white">
+				Clear Category
+			</h2>
+			<button
+				onclick={closeClearCategoryModal}
+				class="rounded-md p-1 text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+				aria-label="Close modal"
+			>
+				<XMark class="h-6 w-6" />
+			</button>
+		</div>
+
+		<div class="space-y-4">
+			{#if clearCategoryError}
+				<div class="rounded-lg border border-red-500/30 bg-red-500/20 p-3 backdrop-blur-sm">
+					<p class="text-sm text-red-200">{clearCategoryError}</p>
+				</div>
+			{/if}
+
+			<p class="text-gray-200">
+				Delete all
+				<span class="font-semibold text-white tabular-nums">
+					{(categoryToClear.id !== undefined
+						? (categoryCounts[categoryToClear.id] ?? 0)
+						: 0
+					).toLocaleString()}
+				</span>
+				domains in
+				<span class="font-semibold capitalize text-white">
+					{categoryToClear.name || `Category #${categoryToClear.id}`}
+				</span>
+				? This cannot be undone.
+			</p>
+
+			<div class="flex justify-end gap-3 pt-4">
+				<button
+					type="button"
+					onclick={closeClearCategoryModal}
+					disabled={clearingCategory !== null}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 rounded-md border border-white/20 bg-white/10 font-medium text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<span class="hidden md:inline">Cancel</span>
+					<span class="md:hidden">✕</span>
+				</button>
+				<button
+					type="button"
+					onclick={handleClearCategory}
+					disabled={clearingCategory !== null}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 md:gap-2 rounded-md bg-gradient-to-r from-red-600 to-red-700 font-medium text-white shadow-lg transition-all hover:from-red-700 hover:to-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<Trash class="h-5 w-5 {clearingCategory !== null ? 'animate-pulse' : ''}" />
+					<span class="hidden md:inline">
+						{clearingCategory !== null ? 'Clearing...' : 'Clear All Domains'}
+					</span>
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Edit Category Modal -->
+{#if isEditCategoryModalOpen && editingCategory}
+	<div
+		class="fixed inset-0 z-[2000] bg-black/50 backdrop-blur-sm"
+		onclick={closeEditCategoryModal}
+		onkeydown={(e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				closeEditCategoryModal();
+			}
+		}}
+		role="button"
+		tabindex="0"
+		aria-label="Close modal"
+	></div>
+
+	<div
+		class="fixed top-1/2 left-1/2 z-[2001] w-full max-w-md -translate-x-1/2 -translate-y-1/2 transform rounded-lg border border-white/20 bg-gradient-to-br from-violet-900/90 to-purple-900/90 p-6 shadow-2xl backdrop-blur-md"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="edit-category-card-modal-title"
+		tabindex="-1"
+		onclick={(e) => e.stopPropagation()}
+		onkeydown={(e) => {
+			if (e.key === 'Escape') {
+				closeEditCategoryModal();
+			}
+		}}
+	>
+		<div class="mb-4 flex items-center justify-between">
+			<h2 id="edit-category-card-modal-title" class="text-2xl font-bold text-white">
+				Edit Category
+			</h2>
+			<button
+				onclick={closeEditCategoryModal}
+				class="rounded-md p-1 text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+				aria-label="Close modal"
+			>
+				<XMark class="h-6 w-6" />
+			</button>
+		</div>
+
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				handleSaveCategory();
+			}}
+			class="space-y-4"
+		>
+			{#if editCategoryError}
+				<div class="rounded-lg border border-red-500/30 bg-red-500/20 p-3 backdrop-blur-sm">
+					<p class="text-sm text-red-200">{editCategoryError}</p>
+				</div>
+			{/if}
+
+			<div>
+				<label for="edit-card-category-name" class="block text-sm font-medium text-gray-200">
+					Name <span class="text-red-400">*</span>
+				</label>
+				<input
+					id="edit-card-category-name"
+					type="text"
+					required
+					bind:value={categoryEditFormData.name}
+					placeholder="Category name"
+					class="mt-1 block w-full rounded-md border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-gray-400 backdrop-blur-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus:outline-none"
+					disabled={isSavingCategory}
+				/>
+			</div>
+
+			<div>
+				<label for="edit-card-category-description" class="block text-sm font-medium text-gray-200">
+					Description
+				</label>
+				<textarea
+					id="edit-card-category-description"
+					bind:value={categoryEditFormData.description}
+					placeholder="Category description (optional)"
+					rows="3"
+					class="mt-1 block w-full rounded-md border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-gray-400 backdrop-blur-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus:outline-none"
+					disabled={isSavingCategory}
+				></textarea>
+			</div>
+
+			<div class="flex justify-end gap-3 pt-4">
+				<button
+					type="button"
+					onclick={closeEditCategoryModal}
+					disabled={isSavingCategory}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 rounded-md border border-white/20 bg-white/10 font-medium text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<span class="hidden md:inline">Cancel</span>
+					<span class="md:hidden">✕</span>
+				</button>
+				<button
+					type="submit"
+					disabled={isSavingCategory}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 md:gap-2 rounded-md bg-gradient-to-r from-violet-600 to-purple-600 font-medium text-white shadow-lg transition-all hover:from-violet-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<PencilSquare class="h-5 w-5" />
+					<span class="hidden md:inline">
+						{isSavingCategory ? 'Updating...' : 'Update Category'}
+					</span>
+				</button>
+			</div>
+		</form>
+	</div>
+{/if}
+
+<!-- Create Category Modal -->
+{#if isCreateCategoryModalOpen}
+	<div
+		class="fixed inset-0 z-[2000] bg-black/50 backdrop-blur-sm"
+		onclick={closeCreateCategoryModal}
+		onkeydown={(e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				closeCreateCategoryModal();
+			}
+		}}
+		role="button"
+		tabindex="0"
+		aria-label="Close modal"
+	></div>
+
+	<div
+		class="fixed top-1/2 left-1/2 z-[2001] w-full max-w-md -translate-x-1/2 -translate-y-1/2 transform rounded-lg border border-white/20 bg-gradient-to-br from-violet-900/90 to-purple-900/90 p-6 shadow-2xl backdrop-blur-md"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="create-category-modal-title"
+		tabindex="-1"
+		onclick={(e) => e.stopPropagation()}
+		onkeydown={(e) => {
+			if (e.key === 'Escape') {
+				closeCreateCategoryModal();
+			}
+		}}
+	>
+		<div class="mb-4 flex items-center justify-between">
+			<h2 id="create-category-modal-title" class="text-2xl font-bold text-white">
+				Create Category
+			</h2>
+			<button
+				onclick={closeCreateCategoryModal}
+				class="rounded-md p-1 text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+				aria-label="Close modal"
+			>
+				<XMark class="h-6 w-6" />
+			</button>
+		</div>
+
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				handleCreateCategory();
+			}}
+			class="space-y-4"
+		>
+			{#if createCategoryError}
+				<div class="rounded-lg border border-red-500/30 bg-red-500/20 p-3 backdrop-blur-sm">
+					<p class="text-sm text-red-200">{createCategoryError}</p>
+				</div>
+			{/if}
+
+			<div>
+				<label for="create-category-name" class="block text-sm font-medium text-gray-200">
+					Name <span class="text-red-400">*</span>
+				</label>
+				<input
+					id="create-category-name"
+					type="text"
+					required
+					bind:value={createCategoryFormData.name}
+					placeholder="Category name"
+					class="mt-1 block w-full rounded-md border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-gray-400 backdrop-blur-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus:outline-none"
+					disabled={isCreatingCategory}
+				/>
+			</div>
+
+			<div>
+				<label for="create-category-description" class="block text-sm font-medium text-gray-200">
+					Description
+				</label>
+				<textarea
+					id="create-category-description"
+					bind:value={createCategoryFormData.description}
+					placeholder="Category description (optional)"
+					rows="3"
+					class="mt-1 block w-full rounded-md border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-gray-400 backdrop-blur-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus:outline-none"
+					disabled={isCreatingCategory}
+				></textarea>
+			</div>
+
+			<div class="flex justify-end gap-3 pt-4">
+				<button
+					type="button"
+					onclick={closeCreateCategoryModal}
+					disabled={isCreatingCategory}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 rounded-md border border-white/20 bg-white/10 font-medium text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<span class="hidden md:inline">Cancel</span>
+					<span class="md:hidden">✕</span>
+				</button>
+				<button
+					type="submit"
+					disabled={isCreatingCategory}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 md:gap-2 rounded-md bg-gradient-to-r from-violet-600 to-purple-600 font-medium text-white shadow-lg transition-all hover:from-violet-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<Plus class="h-5 w-5" />
+					<span class="hidden md:inline">
+						{isCreatingCategory ? 'Creating...' : 'Create Category'}
+					</span>
+				</button>
+			</div>
+		</form>
+	</div>
+{/if}
+
+<!-- Delete Category Confirmation Modal -->
+{#if isDeleteCategoryModalOpen && categoryToDelete}
+	<div
+		class="fixed inset-0 z-[2000] bg-black/50 backdrop-blur-sm"
+		onclick={closeDeleteCategoryModal}
+		onkeydown={(e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				closeDeleteCategoryModal();
+			}
+		}}
+		role="button"
+		tabindex="0"
+		aria-label="Close modal"
+	></div>
+
+	<div
+		class="fixed top-1/2 left-1/2 z-[2001] w-full max-w-md -translate-x-1/2 -translate-y-1/2 transform rounded-lg border border-white/20 bg-gradient-to-br from-violet-900/90 to-purple-900/90 p-6 shadow-2xl backdrop-blur-md"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="delete-category-modal-title"
+		tabindex="-1"
+		onclick={(e) => e.stopPropagation()}
+		onkeydown={(e) => {
+			if (e.key === 'Escape') {
+				closeDeleteCategoryModal();
+			}
+		}}
+	>
+		<div class="mb-4 flex items-center justify-between">
+			<h2 id="delete-category-modal-title" class="text-2xl font-bold text-white">
+				Delete Category
+			</h2>
+			<button
+				onclick={closeDeleteCategoryModal}
+				class="rounded-md p-1 text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+				aria-label="Close modal"
+			>
+				<XMark class="h-6 w-6" />
+			</button>
+		</div>
+
+		<div class="space-y-4">
+			{#if deleteCategoryError}
+				<div class="rounded-lg border border-red-500/30 bg-red-500/20 p-3 backdrop-blur-sm">
+					<p class="text-sm text-red-200">{deleteCategoryError}</p>
+				</div>
+			{/if}
+
+			<p class="text-gray-200">
+				Delete category
+				<span class="font-semibold capitalize text-white">
+					{categoryToDelete.name || `Category #${categoryToDelete.id}`}
+				</span>
+				? Domains in this category are not removed automatically. This cannot be undone.
+			</p>
+
+			<div class="flex justify-end gap-3 pt-4">
+				<button
+					type="button"
+					onclick={closeDeleteCategoryModal}
+					disabled={isDeletingCategory}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 rounded-md border border-white/20 bg-white/10 font-medium text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<span class="hidden md:inline">Cancel</span>
+					<span class="md:hidden">✕</span>
+				</button>
+				<button
+					type="button"
+					onclick={handleDeleteCategory}
+					disabled={isDeletingCategory}
+					class="flex items-center justify-center p-2 md:px-4 md:py-2 md:gap-2 rounded-md bg-gradient-to-r from-red-600 to-red-700 font-medium text-white shadow-lg transition-all hover:from-red-700 hover:to-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<Trash class="h-5 w-5" />
+					<span class="hidden md:inline">
+						{isDeletingCategory ? 'Deleting...' : 'Delete Category'}
+					</span>
 				</button>
 			</div>
 		</div>
