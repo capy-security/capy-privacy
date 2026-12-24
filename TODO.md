@@ -6,3 +6,4 @@
 - [ ] RPZ / NXDOMAIN
 - [ ] improve authentication and authorization
 - [ ] Simplify the dns router for tables CRUD (maybe one endpoint per table instead generic {table})
+- [ ] Add custom domains to prod: rbxcdn.com, roblox.com, api.roblox.com, friends.roblox.com, voice.roblox.com, snapchat.com, tiktok.com
